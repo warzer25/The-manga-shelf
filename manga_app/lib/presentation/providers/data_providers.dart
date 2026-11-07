@@ -7,24 +7,42 @@ import '../../domain/entities/manga.dart';
 import '../../domain/entities/manga_key.dart';
 import 'repository_providers.dart';
 import 'usecase_providers.dart';
-
+import 'settings_provider.dart';
 /// Default source until the user picks one in Settings (Stage 2.8).
 const defaultSourceId = 'mangadex';
 
+/// The user's preferred manga source, extracted from settings.
+///
+/// Uses `.select` so this only rebuilds when `preferredSourceId` changes —
+/// quality/storage changes don't cascade into search re-runs.
+final preferredSourceIdProvider = Provider<String>((ref) {
+  return ref.watch(settingsProvider.select((s) => s.preferredSourceId));
+});
+
+/// The user's preferred image quality, extracted from settings.
+///
+/// Used by the Reader (on chapter open), the Detail download button (on tap),
+/// and the Downloads screen (on resume). Changes apply to *new* operations —
+/// already-downloaded chapters keep whatever quality they were saved at.
+final qualityProvider = Provider<String>((ref) {
+  return ref.watch(settingsProvider.select((s) => s.quality));
+});
 // ═══════════════════════════════════════════════════════════════════
 // HOME + SEARCH (existing)
 // ═══════════════════════════════════════════════════════════════════
 
 final homeFeedProvider = FutureProvider<List<Manga>>((ref) async {
   final useCase = ref.watch(searchMangaProvider);
-  return useCase.execute(query: '', sourceId: defaultSourceId);
+  final sourceId = ref.watch(preferredSourceIdProvider);
+  return useCase.execute(query: '', sourceId: sourceId);
 });
 
 final searchResultsProvider =
 FutureProvider.autoDispose.family<List<Manga>, String>((ref, query) async {
   if (query.trim().isEmpty) return const <Manga>[];
   final useCase = ref.watch(searchMangaProvider);
-  return useCase.execute(query: query, sourceId: defaultSourceId);
+  final sourceId = ref.watch(preferredSourceIdProvider);
+  return useCase.execute(query: query, sourceId: sourceId);
 });
 
 // ═══════════════════════════════════════════════════════════════════

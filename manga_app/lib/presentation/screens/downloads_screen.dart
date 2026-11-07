@@ -57,6 +57,15 @@ class _StorageBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final fraction =
     capBytes == 0 ? 0.0 : (usedBytes / capBytes).clamp(0.0, 1.0);
+    final isWarning = fraction >= 0.9;
+    final isCritical = fraction >= 0.95;
+
+    final color = isCritical
+        ? Colors.red.shade600
+        : isWarning
+        ? Colors.amber.shade700
+        : null;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Column(
@@ -71,21 +80,49 @@ class _StorageBar extends StatelessWidget {
               ),
               Text(
                 '${(fraction * 100).toStringAsFixed(1)}%',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isWarning ? FontWeight.w600 : FontWeight.normal,
+                  color: color ?? Colors.grey.shade700,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(value: fraction, minHeight: 6),
+            child: LinearProgressIndicator(
+              value: fraction,
+              minHeight: 6,
+              color: color,
+            ),
           ),
+          if (isWarning) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  isCritical ? Icons.error : Icons.warning_amber,
+                  size: 14,
+                  color: color,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    isCritical
+                        ? 'Storage is nearly full. Delete downloads or increase the cap.'
+                        : 'Storage getting full. Consider increasing the cap.',
+                    style: TextStyle(fontSize: 12, color: color),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
-
 class _EmptyDownloads extends StatelessWidget {
   const _EmptyDownloads();
 
@@ -202,6 +239,7 @@ class _DownloadTile extends ConsumerWidget {
               .read(downloadRepositoryProvider)
               .cancel(record.mangaKey, record.chapterId),
         );
+
       case DownloadStatus.paused:
       case DownloadStatus.failed:
         return Row(
@@ -215,7 +253,7 @@ class _DownloadTile extends ConsumerWidget {
                   .resume(
                 mangaKey: record.mangaKey,
                 chapterId: record.chapterId,
-                quality: defaultQuality,
+                quality: ref.read(qualityProvider),
               ),
             ),
             IconButton(

@@ -27,6 +27,18 @@ class SettingsScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showQualityPicker(context, notifier, settings.quality),
           ),
+          ListTile(
+            title: const Text('Preferred source'),
+            subtitle: Text(
+              _sourceName(settings.preferredSourceId),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showSourcePicker(
+              context,
+              notifier,
+              settings.preferredSourceId,
+            ),
+          ),
           const Divider(),
 
           const _SectionHeader('Storage'),
@@ -103,7 +115,73 @@ class SettingsScreen extends ConsumerWidget {
       notifier.setQuality(result);
     }
   }
+  String _sourceName(String id) {
+    switch (id) {
+      case 'mangadex':
+        return 'MangaDex';
+      default:
+        return id;
+    }
+  }
 
+  Future<void> _showSourcePicker(
+      BuildContext context,
+      SettingsNotifier notifier,
+      String current,
+      ) async {
+    // Only sources with a deployed adapter are selectable. More will be
+    // added as the adapter registry grows — the list updates when a new
+    // adapter is registered, no change needed here.
+    final sources = <({String id, String name, bool available})>[
+      (id: 'mangadex', name: 'MangaDex', available: true),
+      (id: 'comick', name: 'Comick (coming soon)', available: false),
+      (id: 'mangaplus', name: 'Manga Plus (coming soon)', available: false),
+    ];
+
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Preferred source',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final src in sources)
+              ListTile(
+                enabled: src.available,
+                leading: Icon(
+                  src.id == current
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: src.available ? null : Colors.grey,
+                ),
+                title: Text(
+                  src.name,
+                  style: TextStyle(
+                    color: src.available ? null : Colors.grey,
+                  ),
+                ),
+                subtitle: src.id == 'mangadex'
+                    ? const Text('Only source available')
+                    : null,
+                onTap: src.available
+                    ? () => Navigator.pop(ctx, src.id)
+                    : null,
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (result != null && result != current) {
+      notifier.setPreferredSource(result);
+    }
+  }
   Future<void> _showStorageCapPicker(
       BuildContext context,
       SettingsNotifier notifier,

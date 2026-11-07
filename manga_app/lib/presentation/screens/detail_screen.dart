@@ -334,7 +334,7 @@ class _DownloadButton extends ConsumerWidget {
           await ref.read(queueDownloadProvider).execute(
             manga: manga,
             chapter: chapter,
-            quality: defaultQuality,
+            quality: ref.read(qualityProvider),
           );
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(

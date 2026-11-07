@@ -37,6 +37,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   // Debounce timer — design specifies ~1s to avoid a Hive write per page turn.
   Timer? _saveDebounce;
 
+  /// Quality captured on first open — mid-chapter quality flips would
+  /// force a re-fetch that interrupts reading. New chapters get new quality.
+  late final String _quality;
   // Cached from build() so _flushProgress() (called from dispose) can use
   // them without `ref.read` on .autoDispose providers during teardown.
   List<PageRef>? _cachedPages;
@@ -45,6 +48,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   MangaKey get _mangaKey =>
       MangaKey(sourceId: widget.sourceId, mangaId: widget.mangaId);
 
+  @override
+  void initState() {
+    super.initState();
+    _quality = ref.read(qualityProvider);
+  }
   @override
   void dispose() {
     _saveDebounce?.cancel();
@@ -99,7 +107,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     final args = (
     mangaKey: _mangaKey,
     chapterId: widget.chapterId,
-    quality: defaultQuality,
+    quality: _quality,
     );
     final pagesAsync = ref.watch(chapterPagesProvider(args));
     final detailAsync = ref.watch(mangaDetailProvider(_mangaKey));
