@@ -53,15 +53,18 @@ class FakeDownloadRepository implements DownloadRepository {
   Future<void> enqueue({
     required MangaKey mangaKey,
     required String chapterId,
+    required String mangaTitle,
+    required String chapterNumber,
+    String? chapterTitle,
     required List<PageRef> pages,
   }) async {
-    // In the fake, "download" is instant success. A more elaborate fake
-    // could simulate slow progress; kept simple so tests stay fast.
+    // In the fake, "download" is instant success.
     final record = DownloadRecord(
       mangaKey: mangaKey,
       chapterId: chapterId,
-      chapterNumber: '?',
-      mangaTitle: 'Fake Manga',
+      chapterNumber: chapterNumber,
+      chapterTitle: chapterTitle,
+      mangaTitle: mangaTitle,
       folderPath: '/fake/${mangaKey.storageKey}/$chapterId',
       pageCount: pages.length,
       pagesDone: pages.length,
@@ -113,5 +116,13 @@ class FakeDownloadRepository implements DownloadRepository {
         return bt.compareTo(at);
       });
     return List.unmodifiable(list);
+  }
+  @override
+  Future<List<PageRef>?> getLocalPages(
+      MangaKey mangaKey,
+      String chapterId,
+      ) async {
+    // Fake never has real files — always fall through to network.
+    return null;
   }
 }

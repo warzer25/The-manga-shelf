@@ -1,7 +1,7 @@
 import '../../domain/entities/manga.dart';
 import '../../domain/entities/manga_key.dart';
 import '../../domain/entities/reading_progress.dart';
-
+import '../../domain/entities/download_record.dart';
 /// Serialization helpers for Hive.
 ///
 /// Hive stores primitives, Maps, Lists, and DateTime natively. Our domain
@@ -79,6 +79,51 @@ class ReadingProgressCodec {
       mangaTitle: map['mangaTitle'] as String,
       coverUrl: map['coverUrl'] as String,
       updatedAt: map['updatedAt'] as DateTime,
+    );
+  }
+
+}
+class DownloadRecordCodec {
+  DownloadRecordCodec._();
+
+  static Map<String, dynamic> encode(DownloadRecord r) {
+    return <String, dynamic>{
+      'sourceId': r.mangaKey.sourceId,
+      'mangaId': r.mangaKey.mangaId,
+      'chapterId': r.chapterId,
+      'chapterNumber': r.chapterNumber,
+      'chapterTitle': r.chapterTitle,
+      'mangaTitle': r.mangaTitle,
+      'folderPath': r.folderPath,
+      'pageCount': r.pageCount,
+      'pagesDone': r.pagesDone,
+      'status': r.status.name,
+      'sizeBytes': r.sizeBytes,
+      'downloadedAt': r.downloadedAt,
+      'error': r.error,
+    };
+  }
+
+  static DownloadRecord decode(Map<dynamic, dynamic> map) {
+    return DownloadRecord(
+      mangaKey: MangaKey(
+        sourceId: map['sourceId'] as String,
+        mangaId: map['mangaId'] as String,
+      ),
+      chapterId: map['chapterId'] as String,
+      chapterNumber: map['chapterNumber'] as String,
+      chapterTitle: map['chapterTitle'] as String?,
+      mangaTitle: map['mangaTitle'] as String,
+      folderPath: map['folderPath'] as String,
+      pageCount: map['pageCount'] as int,
+      pagesDone: map['pagesDone'] as int,
+      status: DownloadStatus.values.firstWhere(
+            (s) => s.name == map['status'],
+        orElse: () => DownloadStatus.queued,
+      ),
+      sizeBytes: map['sizeBytes'] as int,
+      downloadedAt: map['downloadedAt'] as DateTime?,
+      error: map['error'] as String?,
     );
   }
 }

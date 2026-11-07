@@ -21,7 +21,10 @@ final getMangaDetailProvider = Provider<GetMangaDetail>((ref) {
 });
 
 final getChapterPagesProvider = Provider<GetChapterPages>((ref) {
-  return GetChapterPages(ref.watch(mangaRepositoryProvider));
+  return GetChapterPages(
+    ref.watch(mangaRepositoryProvider),
+    ref.watch(downloadRepositoryProvider),
+  );
 });
 
 final toggleFavoriteProvider = Provider<ToggleFavorite>((ref) {

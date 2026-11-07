@@ -8,7 +8,7 @@ import '../../domain/entities/manga_key.dart';
 import '../providers/data_providers.dart';
 import '../providers/usecase_providers.dart';
 import '../widgets/error_view.dart';
-
+import '../../domain/entities/download_record.dart';
 class DetailScreen extends ConsumerWidget {
   const DetailScreen({
     super.key,
@@ -232,14 +232,25 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _ChapterTile extends StatelessWidget {
+class _ChapterTile extends ConsumerWidget {
   const _ChapterTile({required this.manga, required this.chapter});
 
   final Manga manga;
   final Chapter chapter;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Look up this chapter's download status (if any).
+    DownloadRecord? record;
+    final downloads = ref.watch(downloadsProvider).value;
+    if (downloads != null) {
+      for (final r in downloads) {
+        if (r.mangaKey == manga.key && r.chapterId == chapter.chapterId) {
+          record = r;
+          break;
+        }
+      }
+    }
     return ListTile(
       leading: CircleAvatar(
         child: Text(chapter.number, style: const TextStyle(fontSize: 12)),
@@ -248,19 +259,97 @@ class _ChapterTile extends StatelessWidget {
       subtitle: chapter.pageCount != null
           ? Text('${chapter.pageCount} pages')
           : null,
-      trailing: IconButton(
-        icon: const Icon(Icons.download_outlined),
-        tooltip: 'Download (coming in Stage 7)',
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Download comes in Stage 7')),
-          );
-        },
+      trailing: _DownloadButton(
+        manga: manga,
+        chapter: chapter,
+        record: record,
       ),
       onTap: () => context.push(
         '/source/${manga.key.sourceId}/manga/${manga.key.mangaId}'
             '/chapter/${chapter.chapterId}',
       ),
+    );
+  }
+}
+
+class _DownloadButton extends ConsumerWidget {
+  const _DownloadButton({
+    required this.manga,
+    required this.chapter,
+    required this.record,
+  });
+
+  final Manga manga;
+  final Chapter chapter;
+  final DownloadRecord? record;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status = record?.status;
+
+    if (status == DownloadStatus.done) {
+      return IconButton(
+        icon: const Icon(Icons.download_done),
+        color: Colors.green.shade700,
+        tooltip: 'Downloaded',
+        onPressed: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Already downloaded')),
+          );
+        },
+      );
+    }
+
+    if (status == DownloadStatus.downloading ||
+        status == DownloadStatus.queued) {
+      return Padding(
+        padding: const EdgeInsets.all(12),
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            value: status == DownloadStatus.queued
+                ? null
+                : (record!.pageCount == 0
+                ? null
+                : record!.pagesDone / record!.pageCount),
+          ),
+        ),
+      );
+    }
+
+    // Not downloaded, or paused/failed → allow download/resume.
+    return IconButton(
+      icon: Icon(
+        status == DownloadStatus.paused || status == DownloadStatus.failed
+            ? Icons.refresh
+            : Icons.download_outlined,
+      ),
+      tooltip: status == DownloadStatus.paused || status == DownloadStatus.failed
+          ? 'Resume download'
+          : 'Download chapter',
+      onPressed: () async {
+        try {
+          await ref.read(queueDownloadProvider).execute(
+            manga: manga,
+            chapter: chapter,
+            quality: defaultQuality,
+          );
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Queued: Ch. ${chapter.number}'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        } catch (e) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Download failed: $e')),
+          );
+        }
+      },
     );
   }
 }

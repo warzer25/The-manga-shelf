@@ -26,7 +26,14 @@ abstract class DownloadRepository {
 
   /// The stored record for a chapter, or null if never downloaded.
   Future<DownloadRecord?> getRecord(MangaKey mangaKey, String chapterId);
-
+  /// Local page refs if the chapter is fully downloaded (`status == done`).
+  ///
+  /// Returned [PageRef.url]s use the `file://` scheme — the Reader treats
+  /// them as local files instead of network URLs. Returns null if not
+  /// downloaded. This is how offline reading works: same [PageRef] shape,
+  /// different URL scheme, zero branching in the Reader's page builder
+  /// beyond a prefix check.
+  Future<List<PageRef>?> getLocalPages(MangaKey mangaKey, String chapterId);
   /// Every download record, sorted by downloadedAt desc (or createdAt if
   /// still in progress). Backed by the `downloads` Hive box.
   Future<List<DownloadRecord>> getAllDownloads();
@@ -37,9 +44,18 @@ abstract class DownloadRepository {
   /// Start (or resume) a chapter download. Idempotent: if the chapter is
   /// already `done`, this is a no-op; if it is `failed` or `paused`, it
   /// resumes from [DownloadRecord.pagesDone] + 1.
+  /// Start (or resume) a chapter download.
+  ///
+  /// Takes the denormalized metadata ([mangaTitle], [chapterNumber],
+  /// [chapterTitle]) so the Downloads screen can render without joins.
+  /// The caller (Detail screen, via [QueueDownload]) already has these
+  /// from [MangaRepository.getMangaDetail].
   Future<void> enqueue({
     required MangaKey mangaKey,
     required String chapterId,
+    required String mangaTitle,
+    required String chapterNumber,
+    String? chapterTitle,
     required List<PageRef> pages,
   });
 

@@ -70,7 +70,30 @@ class DownloadRecord extends Equatable {
   /// Convenience: are all pages present and the record marked done?
   bool get isComplete =>
       status == DownloadStatus.done && pagesDone >= pageCount;
-
+  DownloadRecord copyWith({
+    int? pagesDone,
+    DownloadStatus? status,
+    int? sizeBytes,
+    String? folderPath,
+    DateTime? downloadedAt,
+    String? error,
+    bool clearError = false,
+  }) {
+    return DownloadRecord(
+      mangaKey: mangaKey,
+      chapterId: chapterId,
+      chapterNumber: chapterNumber,
+      chapterTitle: chapterTitle,
+      mangaTitle: mangaTitle,
+      folderPath: folderPath ?? this.folderPath,
+      pageCount: pageCount,
+      pagesDone: pagesDone ?? this.pagesDone,
+      status: status ?? this.status,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      downloadedAt: downloadedAt ?? this.downloadedAt,
+      error: clearError ? null : (error ?? this.error),
+    );
+  }
   @override
   List<Object?> get props => [
     mangaKey,

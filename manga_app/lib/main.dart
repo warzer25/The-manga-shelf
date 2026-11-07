@@ -1,25 +1,40 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'data/local/download_file_store.dart';
+import 'data/local/hive_download_repository.dart';
+import 'data/local/hive_library_repository.dart';
 import 'data/remote/manga_api_client.dart';
 import 'data/remote/manga_repository_impl.dart';
-import 'data/local/hive_library_repository.dart';
 import 'presentation/providers/repository_providers.dart';
 import 'presentation/router/app_router.dart';
 
 Future<void> main() async {
-  // Required before Hive.initFlutter() — makes the binding available so
-  // platform channels can be called before runApp().
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Find the platform-specific storage directory and initialize Hive.
   await Hive.initFlutter();
 
-  // Open the two boxes we need for Stage 3. Both opened BEFORE runApp so
-  // the first frame can already read persisted data — Library and the
-  // continue-reading shelf render with content on cold start, no flash.
+  // Open all three boxes before runApp — first frame renders with data.
   final favoritesBox = await Hive.openBox<dynamic>('favorites');
   final progressBox = await Hive.openBox<dynamic>('progress');
+  final downloadsBox = await Hive.openBox<dynamic>('downloads');
+
+  // File store root: <app-documents>/downloads
+  final docsDir = await getApplicationDocumentsDirectory();
+  final downloadFileStore = DownloadFileStore(
+    rootDir: Directory('${docsDir.path}/downloads'),
+  );
+
+  final downloadRepository = HiveDownloadRepository(
+    downloadsBox,
+    downloadFileStore,
+  );
+
+  // Flip any ghost "downloading" records from a previous crash to "paused".
+  await downloadRepository.reconcileOnStartup();
 
   runApp(
     ProviderScope(
@@ -32,6 +47,7 @@ Future<void> main() async {
             MangaApiClient(baseUrl: 'https://worker.warzer97.workers.dev'),
           ),
         ),
+        downloadRepositoryProvider.overrideWithValue(downloadRepository),
       ],
       child: const MangaApp(),
     ),

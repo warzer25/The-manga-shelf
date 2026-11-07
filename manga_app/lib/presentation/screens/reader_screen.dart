@@ -10,6 +10,7 @@ import '../../domain/entities/page_ref.dart';
 import '../../domain/entities/reading_progress.dart';
 import '../providers/data_providers.dart';
 import '../providers/usecase_providers.dart';
+import 'dart:io';
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({
@@ -173,28 +174,37 @@ class _PageImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLocal = page.url.startsWith('file://');
+    final image = isLocal
+        ? Image.file(
+      File(page.url.substring('file://'.length)),
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => const Center(
+        child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
+      ),
+    )
+        : Image.network(
+      page.url,
+      fit: BoxFit.contain,
+      loadingBuilder: (context, child, progress) {
+        if (progress == null) return child;
+        return Center(
+          child: CircularProgressIndicator(
+            value: progress.expectedTotalBytes != null
+                ? progress.cumulativeBytesLoaded /
+                progress.expectedTotalBytes!
+                : null,
+          ),
+        );
+      },
+      errorBuilder: (_, _, _) => const Center(
+        child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
+      ),
+    );
+
     return InteractiveViewer(
       maxScale: 4.0,
-      child: Center(
-        child: Image.network(
-          page.url,
-          fit: BoxFit.contain,
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return Center(
-              child: CircularProgressIndicator(
-                value: progress.expectedTotalBytes != null
-                    ? progress.cumulativeBytesLoaded /
-                    progress.expectedTotalBytes!
-                    : null,
-              ),
-            );
-          },
-          errorBuilder: (_, _, _) => const Center(
-            child: Icon(Icons.broken_image, color: Colors.white54, size: 48),
-          ),
-        ),
-      ),
+      child: Center(child: image),
     );
   }
 }
