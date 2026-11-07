@@ -1,9 +1,0 @@
-HTTP/1.1 200 OK
-Content-Length: 73244
-Date: Fri, 06 Nov 2026 16:17:39 GMT
-Content-Type: image/jpeg
-Age: 0
-Cache-Control: public, max-age=86400, immutable
-CF-Cache-Status: HIT
-x-cache: HIT
-
