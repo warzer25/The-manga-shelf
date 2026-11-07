@@ -34,7 +34,7 @@ class LibraryScreen extends ConsumerWidget {
               ),
               error: (err, _) => SliverToBoxAdapter(
                 child: ErrorView(
-                  message: 'Could not load progress.\n$err',
+                  error: err,
                   onRetry: () => ref.invalidate(continueReadingProvider),
                 ),
               ),
@@ -63,7 +63,7 @@ class LibraryScreen extends ConsumerWidget {
               ),
               error: (err, _) => SliverFillRemaining(
                 child: ErrorView(
-                  message: 'Could not load favorites.\n$err',
+                  error: err,
                   onRetry: () => ref.invalidate(favoritesProvider),
                 ),
               ),

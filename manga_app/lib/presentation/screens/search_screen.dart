@@ -78,7 +78,7 @@ class _ResultsGrid extends ConsumerWidget {
     return results.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, _) => ErrorView(
-        message: 'Search failed.\n$err',
+        error: err,
         onRetry: () => ref.invalidate(searchResultsProvider(query)),
       ),
       data: (mangas) {

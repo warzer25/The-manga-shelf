@@ -27,7 +27,7 @@ class HomeScreen extends ConsumerWidget {
       body: feed.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => ErrorView(
-          message: 'Could not load feed.\n$err',
+          error: err,
           onRetry: () => ref.invalidate(homeFeedProvider),
         ),
         data: (mangas) {

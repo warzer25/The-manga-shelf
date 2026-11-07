@@ -8,7 +8,11 @@ import '../screens/library_screen.dart';
 import '../screens/reader_screen.dart';
 import '../screens/search_screen.dart';
 import '../screens/settings_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/connectivity_provider.dart';
+import '../widgets/offline_banner.dart';
+import '../providers/auto_heal.dart';
 /// Root navigator key — owned by GoRouter.
 /// Used by Detail and Reader so they push OUTSIDE the tab shell
 /// (full screen, hiding the bottom bar). This is the `parentNavigatorKey`
@@ -126,46 +130,63 @@ GoRouter createRouter() {
 /// `navigationShell` is an IndexedStack that holds all four branches.
 /// Tapping a tab calls `goBranch(index)` — which switches the visible
 /// branch WITHOUT destroying the others' state.
-class _TabScaffold extends StatelessWidget {
+class _TabScaffold extends ConsumerWidget {
   const _TabScaffold({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            // Tapping the already-selected tab resets it to its root
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.search_outlined),
-            selectedIcon: Icon(Icons.search),
-            label: 'Search',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
-            label: 'Library',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.download_outlined),
-            selectedIcon: Icon(Icons.download),
-            label: 'Downloads',
-          ),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isOffline = ref.watch(isOfflineProvider);
+    final showBanner = isOffline &&
+        (navigationShell.currentIndex == 0 || navigationShell.currentIndex == 1);
+
+    return AutoHeal(
+      child: Scaffold(
+        body: Column(
+          children: [
+            if (showBanner)
+              const SafeArea(bottom: false, child: OfflineBanner()),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: showBanner,
+                child: navigationShell,
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: navigationShell.currentIndex,
+          onDestinationSelected: (index) {
+            navigationShell.goBranch(
+              index,
+              initialLocation: index == navigationShell.currentIndex,
+            );
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.search_outlined),
+              selectedIcon: Icon(Icons.search),
+              label: 'Search',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.book_outlined),
+              selectedIcon: Icon(Icons.book),
+              label: 'Library',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.download_outlined),
+              selectedIcon: Icon(Icons.download),
+              label: 'Downloads',
+            ),
+          ],
+        ),
       ),
     );
   }

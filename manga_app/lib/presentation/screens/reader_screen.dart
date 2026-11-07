@@ -11,6 +11,7 @@ import '../../domain/entities/reading_progress.dart';
 import '../providers/data_providers.dart';
 import '../providers/usecase_providers.dart';
 import 'dart:io';
+import '../../domain/entities/app_failure.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({
@@ -111,8 +112,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       backgroundColor: Colors.black,
       body: pagesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => _ReaderError(
-          message: 'Could not load pages.\n$err',
+        error: (err, _) => err is OfflineFailure
+            ? _ReaderOfflineNotice(
+          onRetry: () => ref.invalidate(chapterPagesProvider(args)),
+        )
+            : _ReaderError(
+          error: err,
           onRetry: () => ref.invalidate(chapterPagesProvider(args)),
         ),
         data: (pages) {
@@ -312,9 +317,72 @@ class _BottomBar extends StatelessWidget {
 }
 
 class _ReaderError extends StatelessWidget {
-  const _ReaderError({required this.message, required this.onRetry});
+  const _ReaderError({required this.error, required this.onRetry});
 
-  final String message;
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final failure = error is AppFailure ? error as AppFailure : null;
+    final message =
+        failure?.userMessage ?? 'Could not load pages.\n$error';
+    final icon = failure == null
+        ? Icons.error_outline
+        : switch (failure) {
+      OfflineFailure() => Icons.wifi_off,
+      TimeoutFailure() => Icons.hourglass_bottom,
+      RateLimitFailure() => Icons.timer_outlined,
+      NotFoundFailure() => Icons.search_off,
+      ServerFailure() => Icons.cloud_off,
+      BadRequestFailure() => Icons.warning_amber,
+      UnknownFailure() => Icons.error_outline,
+    };
+    final showRetry = failure?.canRetry ?? true;
+
+    return Container(
+      color: Colors.black,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: Colors.white70, size: 48),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              if (showRetry) ...[
+                const SizedBox(height: 16),
+                FilledButton.tonal(
+                  onPressed: onRetry,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Reader-specific offline view.
+///
+/// Shown when the chapter isn't downloaded AND the network is unreachable.
+/// The generic [AppFailure.userMessage] for [OfflineFailure] ("You're
+/// offline. Your Library and Downloads still work.") is technically accurate
+/// but doesn't answer "why can't I read this?" — this does.
+///
+/// A downloaded chapter never hits this view: `GetChapterPages` returns
+/// local file refs before the network is ever touched, so the provider
+/// resolves successfully even in airplane mode.
+class _ReaderOfflineNotice extends StatelessWidget {
+  const _ReaderOfflineNotice({required this.onRetry});
+
   final VoidCallback onRetry;
 
   @override
@@ -327,12 +395,22 @@ class _ReaderError extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, color: Colors.white70, size: 48),
-              const SizedBox(height: 12),
-              Text(
-                message,
+              const Icon(Icons.cloud_off, color: Colors.white70, size: 48),
+              const SizedBox(height: 16),
+              const Text(
+                "This chapter isn't downloaded",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Connect to the internet to read it, or download it '
+                    'from the Detail screen when you have a connection.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: Colors.white70, fontSize: 13),
               ),
               const SizedBox(height: 16),
               FilledButton.tonal(

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../domain/entities/app_failure.dart';
 /// HTTP client for the Cloudflare Worker backend.
 ///
 /// Every method returns **raw JSON maps** — no domain entities. Mapping
@@ -30,7 +33,7 @@ class MangaApiClient {
     final json = await _getJson(uri);
     final mangas = json['mangas'];
     if (mangas is! List) {
-      throw MangaApiException('Unexpected search response: missing "mangas"');
+      throw const UnknownFailure('Unexpected search response: missing "mangas"');
     }
     return mangas.cast<Map<String, dynamic>>();
   }
@@ -43,7 +46,7 @@ class MangaApiClient {
     final json = await _getJson(uri);
     final manga = json['manga'];
     if (manga is! Map<String, dynamic>) {
-      throw MangaApiException('Unexpected manga response: missing "manga"');
+      throw const UnknownFailure('Unexpected manga response: missing "manga"');
     }
     return manga;
   }
@@ -57,9 +60,7 @@ class MangaApiClient {
     final json = await _getJson(uri);
     final chapters = json['chapters'];
     if (chapters is! List) {
-      throw MangaApiException(
-        'Unexpected chapters response: missing "chapters"',
-      );
+      throw const UnknownFailure('Unexpected chapters response: missing "chapters"');
     }
     return chapters.cast<Map<String, dynamic>>();
   }
@@ -75,7 +76,7 @@ class MangaApiClient {
     final json = await _getJson(uri);
     final pages = json['pages'];
     if (pages is! List) {
-      throw MangaApiException('Unexpected pages response: missing "pages"');
+      throw const UnknownFailure('Unexpected pages response: missing "pages"');
     }
     return pages.cast<Map<String, dynamic>>();
   }
@@ -83,25 +84,38 @@ class MangaApiClient {
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
     try {
       final res = await _http.get(uri).timeout(_timeout);
-      if (res.statusCode != 200) {
-        throw MangaApiException(
-          'HTTP ${res.statusCode} from $uri\n${res.body}',
-        );
+      final code = res.statusCode;
+
+      if (code == 200) {
+        return jsonDecode(res.body) as Map<String, dynamic>;
       }
-      return jsonDecode(res.body) as Map<String, dynamic>;
-    } on MangaApiException {
+      throw _failureFromStatus(code, uri, res.body);
+    } on AppFailure {
       rethrow;
+    } on TimeoutException {
+      throw TimeoutFailure('GET $uri timed out after ${_timeout.inSeconds}s');
+    } on SocketException catch (e) {
+      throw OfflineFailure('GET $uri failed (socket): ${e.message}');
     } catch (e) {
-      throw MangaApiException('Request to $uri failed: $e');
+      // http.Client wraps some SocketExceptions in ClientException
+      final msg = e.toString();
+      if (msg.contains('SocketException') ||
+          msg.contains('Failed host lookup') ||
+          msg.contains('Connection refused') ||
+          msg.contains('Network is unreachable')) {
+        throw OfflineFailure('GET $uri failed (network): $msg');
+      }
+      throw UnknownFailure('GET $uri failed: $msg');
     }
   }
 
-  void dispose() => _http.close();
-}
+  AppFailure _failureFromStatus(int code, Uri uri, String body) {
+    final detail = 'HTTP $code from $uri: $body';
+    if (code == 429) return RateLimitFailure(detail);
+    if (code == 404) return NotFoundFailure(detail);
+    if (code >= 500) return ServerFailure(detail);
+    return BadRequestFailure(detail);
+  }
 
-class MangaApiException implements Exception {
-  MangaApiException(this.message);
-  final String message;
-  @override
-  String toString() => 'MangaApiException: $message';
+  void dispose() => _http.close();
 }

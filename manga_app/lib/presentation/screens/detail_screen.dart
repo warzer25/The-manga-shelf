@@ -35,7 +35,7 @@ class DetailScreen extends ConsumerWidget {
       body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => ErrorView(
-          message: 'Could not load manga.\n$err',
+          error: err,
           onRetry: () => ref.invalidate(mangaDetailProvider(key)),
         ),
         data: (data) => _DetailBody(

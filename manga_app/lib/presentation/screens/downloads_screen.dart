@@ -27,7 +27,7 @@ class DownloadsScreen extends ConsumerWidget {
             child: downloads.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, _) => ErrorView(
-                message: 'Could not load downloads.\n$err',
+                error: err,
                 onRetry: () => ref.invalidate(downloadsProvider),
               ),
               data: (items) {
