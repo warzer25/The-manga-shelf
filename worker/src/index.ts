@@ -1,4 +1,5 @@
 import { MangaDexAdapter } from "./adapters/mangadex";
+import { handleNyaaSearch } from "./nyaa";
 import type { SourceAdapter } from "./adapters/base";
 import type { Quality } from "./types";
 
@@ -348,7 +349,9 @@ export default {
       const [, sourceId, chapterId] = pagesMatch;
       return handleChapterPages(sourceId, chapterId, url, env);
     }
-
+	if (path === "/nyaa/search") {
+		return handleNyaaSearch(url, env);
+    }
     return textResponse("Not found", 404);
   },
 };

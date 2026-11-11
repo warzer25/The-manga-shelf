@@ -9,6 +9,8 @@ import '../providers/data_providers.dart';
 import '../providers/usecase_providers.dart';
 import '../widgets/error_view.dart';
 import '../../domain/entities/download_record.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
 class DetailScreen extends ConsumerWidget {
   const DetailScreen({
     super.key,
@@ -185,10 +187,14 @@ class _Header extends StatelessWidget {
             child: SizedBox(
               width: 110,
               height: 165,
-              child: Image.network(
-                manga.coverUrl,
+              child: CachedNetworkImage(
+                imageUrl: manga.coverUrl,
                 fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => Container(
+                placeholder: (context, url) => Container(
+                  color: Colors.grey.shade200,
+                  child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+                errorWidget: (context, url, error) => Container(
                   color: Colors.grey.shade300,
                   child: const Icon(Icons.image_not_supported_outlined),
                 ),

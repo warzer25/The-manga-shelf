@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/manga.dart';
-
+import 'package:cached_network_image/cached_network_image.dart';
 /// Reusable manga card — used by Home and (later) Search and Library.
 ///
 /// Tapping pushes the Detail route. Because Detail is registered with
@@ -26,16 +26,21 @@ class MangaCard extends StatelessWidget {
           Expanded(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                manga.coverUrl,
+              child: CachedNetworkImage(
+                imageUrl: manga.coverUrl,
                 fit: BoxFit.cover,
                 width: double.infinity,
-                errorBuilder: (_, _, _) => Container(
+                placeholder: (context, url) => Container(
+                  color: Colors.grey.shade200,
+                  child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+                errorWidget: (context, url, error) => Container(
                   color: Colors.grey.shade300,
                   child: const Icon(Icons.image_not_supported_outlined),
                 ),
               ),
             ),
+
           ),
           const SizedBox(height: 6),
           Text(
