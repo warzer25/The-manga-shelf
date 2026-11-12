@@ -7,7 +7,7 @@ import '../../domain/usecases/save_progress.dart';
 import '../../domain/usecases/search_manga.dart';
 import '../../domain/usecases/toggle_favorite.dart';
 import 'repository_providers.dart';
-
+import '../../domain/usecases/get_tags.dart';
 /// Use case providers — one `Provider` per use case.
 ///
 /// Use cases are stateless, so plain `Provider` is correct. They are pure DI
@@ -26,7 +26,9 @@ final getChapterPagesProvider = Provider<GetChapterPages>((ref) {
     ref.watch(downloadRepositoryProvider),
   );
 });
-
+final getTagsProvider = Provider<GetTags>((ref) {
+  return GetTags(ref.watch(mangaRepositoryProvider));
+});
 final toggleFavoriteProvider = Provider<ToggleFavorite>((ref) {
   return ToggleFavorite(ref.watch(libraryRepositoryProvider));
 });

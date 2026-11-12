@@ -1,5 +1,6 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import 'connectivity_provider.dart';
 import 'data_providers.dart';
 
@@ -12,8 +13,9 @@ import 'data_providers.dart';
 /// screen rebuilds naturally.
 ///
 /// **Which providers get invalidated:**
-///   - `homeFeedProvider` — the visible Home feed
-///   - `searchResultsProvider` — whole family (all cached queries)
+///   - `trendingProvider`, `newChaptersProvider`, `topRatedProvider`,
+///     `recentlyAddedProvider` — the 4 Home discover carousels
+///   - `searchResultsProvider` — whole family (all cached search queries)
 ///   - `mangaDetailProvider` — whole family (all open Detail screens)
 ///   - `chapterPagesProvider` — whole family (any open Reader)
 ///
@@ -35,13 +37,14 @@ class _AutoHealState extends ConsumerState<AutoHeal> {
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<ConnectionStatus>>(connectivityProvider,
         (previous, next) {
-      final wasOffline =
-          previous?.value == ConnectionStatus.offline;
+      final wasOffline = previous?.value == ConnectionStatus.offline;
       final isOnline = next.value == ConnectionStatus.online;
 
       if (wasOffline && isOnline) {
-        // Ignore unused-return values; invalidate returns void.
-        ref.invalidate(homeFeedProvider);
+        ref.invalidate(trendingProvider);
+        ref.invalidate(newChaptersProvider);
+        ref.invalidate(topRatedProvider);
+        ref.invalidate(recentlyAddedProvider);
         ref.invalidate(searchResultsProvider);
         ref.invalidate(mangaDetailProvider);
         ref.invalidate(chapterPagesProvider);

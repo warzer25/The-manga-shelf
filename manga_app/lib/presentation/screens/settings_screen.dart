@@ -16,8 +16,22 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
+          const _SectionHeader('Appearance'),
+          ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: const Text('Theme'),
+            subtitle: Text(
+              settings.isDark ? 'Dark' : 'Light',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () =>
+                _showThemePicker(context, notifier, settings.themeMode),
+          ),
+          const Divider(),
+
           const _SectionHeader('Reading'),
           ListTile(
+            leading: const Icon(Icons.high_quality_outlined),
             title: const Text('Image quality'),
             subtitle: Text(
               settings.quality == 'data'
@@ -25,13 +39,13 @@ class SettingsScreen extends ConsumerWidget {
                   : 'Data saver (compressed)',
             ),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showQualityPicker(context, notifier, settings.quality),
+            onTap: () =>
+                _showQualityPicker(context, notifier, settings.quality),
           ),
           ListTile(
+            leading: const Icon(Icons.source_outlined),
             title: const Text('Preferred source'),
-            subtitle: Text(
-              _sourceName(settings.preferredSourceId),
-            ),
+            subtitle: Text(_sourceName(settings.preferredSourceId)),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _showSourcePicker(
               context,
@@ -43,6 +57,7 @@ class SettingsScreen extends ConsumerWidget {
 
           const _SectionHeader('Storage'),
           ListTile(
+            leading: const Icon(Icons.storage_outlined),
             title: const Text('Storage cap'),
             subtitle: Text(formatBytes(settings.storageCapBytes)),
             trailing: const Icon(Icons.chevron_right),
@@ -60,25 +75,68 @@ class SettingsScreen extends ConsumerWidget {
             title: Text('MangaDex'),
             subtitle: Text(
               'Manga data and images provided by MangaDex.\n'
-                  'This app is for personal use only — not for distribution.',
+              'This app is for personal use only — not for distribution.',
             ),
             isThreeLine: true,
           ),
           const ListTile(
             leading: Icon(Icons.info_outline),
             title: Text('App version'),
-            subtitle: Text('0.1.0 (Stage 2 — UI on fakes)'),
+            subtitle: Text('0.1.0'),
           ),
+          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
+  Future<void> _showThemePicker(
+    BuildContext context,
+    SettingsNotifier notifier,
+    String current,
+  ) async {
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => RadioGroup<String>(
+        groupValue: current,
+        onChanged: (value) => Navigator.pop(ctx, value),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Theme',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+              RadioListTile<String>(
+                title: Text('Dark'),
+                subtitle: Text('Easy on the eyes — ideal for reading'),
+                value: 'dark',
+              ),
+              RadioListTile<String>(
+                title: Text('Light'),
+                subtitle: Text('Bright and clean'),
+                value: 'light',
+              ),
+              SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (result != null && result != current) {
+      notifier.setThemeMode(result);
+    }
+  }
+
   Future<void> _showQualityPicker(
-      BuildContext context,
-      SettingsNotifier notifier,
-      String current,
-      ) async {
+    BuildContext context,
+    SettingsNotifier notifier,
+    String current,
+  ) async {
     final result = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => RadioGroup<String>(
@@ -115,6 +173,46 @@ class SettingsScreen extends ConsumerWidget {
       notifier.setQuality(result);
     }
   }
+
+  Future<void> _showStorageCapPicker(
+    BuildContext context,
+    SettingsNotifier notifier,
+    int current,
+  ) async {
+    const gb = 1024 * 1024 * 1024;
+    final options = <int>[1 * gb, 2 * gb, 5 * gb, 10 * gb];
+    final result = await showModalBottomSheet<int>(
+      context: context,
+      builder: (ctx) => RadioGroup<int>(
+        groupValue: current,
+        onChanged: (value) => Navigator.pop(ctx, value),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Storage cap',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+              for (final opt in options)
+                RadioListTile<int>(
+                  title: Text(formatBytes(opt)),
+                  value: opt,
+                ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (result != null && result != current) {
+      notifier.setStorageCap(result);
+    }
+  }
+
   String _sourceName(String id) {
     switch (id) {
       case 'mangadex':
@@ -125,13 +223,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _showSourcePicker(
-      BuildContext context,
-      SettingsNotifier notifier,
-      String current,
-      ) async {
-    // Only sources with a deployed adapter are selectable. More will be
-    // added as the adapter registry grows — the list updates when a new
-    // adapter is registered, no change needed here.
+    BuildContext context,
+    SettingsNotifier notifier,
+    String current,
+  ) async {
     final sources = <({String id, String name, bool available})>[
       (id: 'mangadex', name: 'MangaDex', available: true),
       (id: 'comick', name: 'Comick (coming soon)', available: false),
@@ -182,44 +277,6 @@ class SettingsScreen extends ConsumerWidget {
       notifier.setPreferredSource(result);
     }
   }
-  Future<void> _showStorageCapPicker(
-      BuildContext context,
-      SettingsNotifier notifier,
-      int current,
-      ) async {
-    const gb = 1024 * 1024 * 1024;
-    final options = <int>[1 * gb, 2 * gb, 5 * gb, 10 * gb];
-    final result = await showModalBottomSheet<int>(
-      context: context,
-      builder: (ctx) => RadioGroup<int>(
-        groupValue: current,
-        onChanged: (value) => Navigator.pop(ctx, value),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Storage cap',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-              ),
-              for (final opt in options)
-                RadioListTile<int>(
-                  title: Text(formatBytes(opt)),
-                  value: opt,
-                ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (result != null && result != current) {
-      notifier.setStorageCap(result);
-    }
-  }
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -230,14 +287,17 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
       child: Text(
-        title,
+        title.toUpperCase(),
         style: TextStyle(
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: Colors.grey.shade700,
-          letterSpacing: 0.5,
+          color: Theme.of(context)
+              .extension<dynamic>()
+              ?.textTertiary as Color? ??
+              Theme.of(context).colorScheme.onSurfaceVariant,
+          letterSpacing: 1,
         ),
       ),
     );

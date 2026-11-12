@@ -2,21 +2,12 @@ import '../../domain/entities/chapter.dart';
 import '../../domain/entities/manga.dart';
 import '../../domain/entities/manga_key.dart';
 import '../../domain/entities/page_ref.dart';
+import '../../domain/entities/tag.dart';
 import '../../domain/repositories/manga_repository.dart';
 
-/// In-memory fake for testing and early-stage development.
-///
-/// This is **not throwaway code.** It becomes the permanent test fixture for
-/// every future unit and widget test. When the real [MangaRepositoryImpl] is
-/// built in Stage 5, this fake remains — tests keep using it because it's
-/// fast, deterministic, and network-free.
-///
-/// Returns 3 hardcoded mangas so tests have something concrete to assert on.
 class FakeMangaRepository implements MangaRepository {
   FakeMangaRepository({this.latency = Duration.zero});
 
-  /// Optional artificial delay — set to `Duration(milliseconds: 500)` when
-  /// you want to test loading states in the UI.
   final Duration latency;
 
   static const _sourceId = 'mangadex';
@@ -31,6 +22,7 @@ class FakeMangaRepository implements MangaRepository {
     author: 'Eiichiro Oda',
     status: 'ongoing',
     description: 'A boy chases the ultimate treasure across the Grand Line.',
+    lastChapter: '1100',
   );
 
   static const _manga2 = Manga(
@@ -43,6 +35,7 @@ class FakeMangaRepository implements MangaRepository {
     author: 'Kentaro Miura',
     status: 'ongoing',
     description: 'A lone mercenary struggles against fate and demons.',
+    lastChapter: '374',
   );
 
   static const _manga3 = Manga(
@@ -55,6 +48,7 @@ class FakeMangaRepository implements MangaRepository {
     author: 'Makoto Yukimura',
     status: 'completed',
     description: 'A Viking seeks revenge, then meaning.',
+    lastChapter: '213',
   );
 
   static const _allMangas = [_manga1, _manga2, _manga3];
@@ -63,9 +57,12 @@ class FakeMangaRepository implements MangaRepository {
   Future<List<Manga>> search({
     required String query,
     required String sourceId,
+    String? sort,
+    List<String> tags = const [],
   }) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     if (sourceId != _sourceId) return const [];
+    if (tags.isNotEmpty) return const []; // Fake has no tags.
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return _allMangas;
     return _allMangas
@@ -75,11 +72,11 @@ class FakeMangaRepository implements MangaRepository {
 
   @override
   Future<({Manga manga, List<Chapter> chapters})> getMangaDetail(
-      MangaKey key,
-      ) async {
+    MangaKey key,
+  ) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     final manga = _allMangas.firstWhere(
-          (m) => m.key == key,
+      (m) => m.key == key,
       orElse: () => throw StateError('FakeMangaRepository: unknown manga $key'),
     );
     return (manga: manga, chapters: _chaptersFor(key));
@@ -92,7 +89,6 @@ class FakeMangaRepository implements MangaRepository {
     required String quality,
   }) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
-    // 20 pages per chapter, placeholder images.
     return List<PageRef>.generate(20, (i) {
       return PageRef(
         index: i,
@@ -101,6 +97,11 @@ class FakeMangaRepository implements MangaRepository {
         quality: quality,
       );
     });
+  }
+
+  @override
+  Future<List<Tag>> getTags({required String sourceId}) async {
+    return const [];
   }
 
   List<Chapter> _chaptersFor(MangaKey key) {

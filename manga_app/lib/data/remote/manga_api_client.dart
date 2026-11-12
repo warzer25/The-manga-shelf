@@ -6,20 +6,12 @@ import 'package:http/http.dart' as http;
 
 import '../../domain/entities/app_failure.dart';
 
-/// HTTP client for the Cloudflare Worker backend.
-///
-/// Every method returns **raw JSON maps** — no domain entities. Mapping
-/// to domain types is [MangaRepositoryImpl]'s job. This separation means
-/// if the Worker's response shape changes, only the mapper changes; if the
-/// transport changes (e.g., add auth headers), only this file changes.
 class MangaApiClient {
   MangaApiClient({
     required this.baseUrl,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
-  /// Base URL of the deployed Worker.
-  /// e.g. `https://worker.warzer97.workers.dev`
   final String baseUrl;
   final http.Client _http;
 
@@ -28,15 +20,40 @@ class MangaApiClient {
   Future<List<Map<String, dynamic>>> search({
     required String query,
     required String sourceId,
+    String? sort,
+    List<String> tags = const [],
   }) async {
+    final params = <String, String>{'q': query};
+    if (sort != null && sort.isNotEmpty) {
+      params['sort'] = sort;
+    }
+    if (tags.isNotEmpty) {
+      params['tags'] = tags.join(',');
+    }
     final uri = Uri.parse('$baseUrl/source/$sourceId/search')
-        .replace(queryParameters: {'q': query});
+        .replace(queryParameters: params);
     final json = await _getJson(uri);
     final mangas = json['mangas'];
     if (mangas is! List) {
-      throw const UnknownFailure('Unexpected search response: missing "mangas"');
+      throw const UnknownFailure(
+        'Unexpected search response: missing "mangas"',
+      );
     }
     return mangas.cast<Map<String, dynamic>>();
+  }
+
+  Future<List<Map<String, dynamic>>> getTags({
+    required String sourceId,
+  }) async {
+    final uri = Uri.parse('$baseUrl/source/$sourceId/tags');
+    final json = await _getJson(uri);
+    final tags = json['tags'];
+    if (tags is! List) {
+      throw const UnknownFailure(
+        'Unexpected tags response: missing "tags"',
+      );
+    }
+    return tags.cast<Map<String, dynamic>>();
   }
 
   Future<Map<String, dynamic>> getMangaInfo({
@@ -57,7 +74,7 @@ class MangaApiClient {
     required String mangaId,
   }) async {
     final uri =
-    Uri.parse('$baseUrl/source/$sourceId/manga/$mangaId/chapters');
+        Uri.parse('$baseUrl/source/$sourceId/manga/$mangaId/chapters');
     final json = await _getJson(uri);
     final chapters = json['chapters'];
     if (chapters is! List) {

@@ -67,8 +67,8 @@ function handleStatus(): Response {
       "  GET /                                                   this page\n" +
       "  GET /test?chapterId=UUID                                legacy spike test\n" +
       "  GET /source/mangadex/chapter/:id/pages?quality=...     page refs (proxied)\n" +
-      "  GET /source/mangadex/search?q=...                      search / trending\n" +
-      "  GET /source/mangadex/manga/:id                          manga info\n" +
+      "  GET /source/mangadex/search?q=...&sort=...&tags=...    search / trending\n" +"  GET /source/mangadex/manga/:id                          manga info\n" +
+      "  GET /source/mangadex/tags                            tag list\n" +
       "  GET /source/mangadex/manga/:id/chapters                 chapter list\n" +
       "  GET /proxy?url=https://...                              image stream with edge cache\n",
   );
@@ -163,14 +163,39 @@ async function handleChapterPages(
 async function handleSearch(
   sourceId: string,
   query: string,
+  sort: string | null,
+  tagsCsv: string | null,
+  env: Env,
+): Promise<Response> {
+  const adapter = getAdapter(sourceId, env);
+  if (!adapter) return jsonResponse({ error: "Unknown source" }, 404);
+
+  const tags = (tagsCsv ?? "")
+    .split(",")
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0);
+
+  try {
+    const mangas = await adapter.search(query, sort, tags);
+    return jsonResponse({ mangas });
+  } catch (e) {
+    return jsonResponse(
+      { error: e instanceof Error ? e.message : String(e) },
+      502,
+    );
+  }
+}
+
+async function handleTags(
+  sourceId: string,
   env: Env,
 ): Promise<Response> {
   const adapter = getAdapter(sourceId, env);
   if (!adapter) return jsonResponse({ error: "Unknown source" }, 404);
 
   try {
-    const mangas = await adapter.search(query);
-    return jsonResponse({ mangas });
+    const tags = await adapter.getTags();
+    return jsonResponse({ tags });
   } catch (e) {
     return jsonResponse(
       { error: e instanceof Error ? e.message : String(e) },
@@ -322,12 +347,19 @@ export default {
       return handleProxy(url, env);
     }
 
-    // /source/:sourceId/search?q=...
     const searchMatch = path.match(/^\/source\/([^/]+)\/search$/);
     if (searchMatch) {
       const [, sourceId] = searchMatch;
       const q = url.searchParams.get("q") ?? "";
-      return handleSearch(sourceId, q, env);
+      const sort = url.searchParams.get("sort");
+      const tags = url.searchParams.get("tags");
+      return handleSearch(sourceId, q, sort, tags, env);
+    }
+
+    const tagsMatch = path.match(/^\/source\/([^/]+)\/tags$/);
+    if (tagsMatch) {
+      const [, sourceId] = tagsMatch;
+      return handleTags(sourceId, env);
     }
 
     // /source/:sourceId/manga/:mangaId

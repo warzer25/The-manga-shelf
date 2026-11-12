@@ -61,7 +61,13 @@ GoRouter createRouter() {
               GoRoute(
                 path: '/search',
                 name: 'search',
-                builder: (context, state) => const SearchScreen(),
+                builder: (context, state) {
+                  final params = state.uri.queryParameters;
+                  return SearchScreen(
+                    initialSort: params['sort'],
+                    initialTitle: params['title']?.replaceAll('+', ' '),
+                  );
+                },
               ),
             ],
           ),

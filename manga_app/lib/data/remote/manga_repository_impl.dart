@@ -2,15 +2,10 @@ import '../../domain/entities/chapter.dart';
 import '../../domain/entities/manga.dart';
 import '../../domain/entities/manga_key.dart';
 import '../../domain/entities/page_ref.dart';
+import '../../domain/entities/tag.dart';
 import '../../domain/repositories/manga_repository.dart';
 import 'manga_api_client.dart';
 
-/// Real implementation of [MangaRepository], backed by the Worker API.
-///
-/// Maps JSON wire types (camelCase maps from the Worker) into domain
-/// entities. Every quirk of the wire format is handled here — the domain
-/// layer never sees a `Map`, never parses a DateTime string, never
-/// constructs a `MangaKey` from two loose strings.
 class MangaRepositoryImpl implements MangaRepository {
   MangaRepositoryImpl(this._api);
 
@@ -20,15 +15,22 @@ class MangaRepositoryImpl implements MangaRepository {
   Future<List<Manga>> search({
     required String query,
     required String sourceId,
+    String? sort,
+    List<String> tags = const [],
   }) async {
-    final items = await _api.search(query: query, sourceId: sourceId);
+    final items = await _api.search(
+      query: query,
+      sourceId: sourceId,
+      sort: sort,
+      tags: tags,
+    );
     return items.map(_mapManga).toList(growable: false);
   }
 
   @override
   Future<({Manga manga, List<Chapter> chapters})> getMangaDetail(
-      MangaKey key,
-      ) async {
+    MangaKey key,
+  ) async {
     final mangaJson = await _api.getMangaInfo(
       sourceId: key.sourceId,
       mangaId: key.mangaId,
@@ -60,11 +62,25 @@ class MangaRepositoryImpl implements MangaRepository {
     return pagesJson.map(_mapPageRef).toList(growable: false);
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // Mappers
-  // ═══════════════════════════════════════════════════════════════
+  @override
+  Future<List<Tag>> getTags({required String sourceId}) async {
+    final items = await _api.getTags(sourceId: sourceId);
+    return items
+        .map((j) => Tag(
+              id: j['id'] as String,
+              name: j['name'] as String,
+              group: j['group'] as String,
+            ))
+        .toList(growable: false);
+  }
 
   Manga _mapManga(Map<String, dynamic> j) {
+    final lastChapterRaw = j['lastChapter'] as String?;
+    final lastChapter =
+        (lastChapterRaw != null && lastChapterRaw.trim().isNotEmpty)
+            ? lastChapterRaw
+            : null;
+
     return Manga(
       key: MangaKey(
         sourceId: j['sourceId'] as String,
@@ -77,6 +93,7 @@ class MangaRepositoryImpl implements MangaRepository {
       author: j['author'] as String?,
       status: j['status'] as String?,
       description: j['description'] as String?,
+      lastChapter: lastChapter,
     );
   }
 

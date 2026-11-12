@@ -1,12 +1,15 @@
-import type { ChapterWire, MangaWire, PageRefWire, Quality } from "../types";
+import type {
+  ChapterWire,
+  MangaWire,
+  PageRefWire,
+  Quality,
+  TagWire,
+} from "../types";
 import type { SourceAdapter } from "./base";
 
 interface Env {
   USER_AGENT: string;
 }
-
-// ─── MangaDex response shapes (loosely typed) ──────────────────────
-// The real API is huge; we only type what we read.
 
 interface MdRelationship {
   id: string;
@@ -20,16 +23,20 @@ interface MdMangaItem {
     title: Record<string, string>;
     description: Record<string, string>;
     status: string;
+    lastChapter: string | null;
   };
   relationships?: MdRelationship[];
 }
 
-// ─── Fallback cover for the rare manga missing a cover file ────────
-// (Client should still be robust to this; it's a safety net, not the
-// normal path. MangaDex has a cover for almost every title.)
-const PLACEHOLDER_COVER = "https://placehold.co/256x384?text=No+Cover";
+interface MdTagItem {
+  id: string;
+  attributes: {
+    name: Record<string, string>;
+    group: string;
+  };
+}
 
-// ─── Localized-field helpers ───────────────────────────────────────
+const PLACEHOLDER_COVER = "https://placehold.co/256x384?text=No+Cover";
 
 function pickLocalized(
   obj: Record<string, string> | undefined,
@@ -39,23 +46,17 @@ function pickLocalized(
   return obj[Object.keys(obj)[0]];
 }
 
-function pickAuthorName(
-  rels: MdRelationship[] | undefined,
-): string | undefined {
+function pickAuthorName(rels: MdRelationship[] | undefined): string | undefined {
   const rel = rels?.find((r) => r.type === "author");
   const name = rel?.attributes?.["name"];
   return typeof name === "string" ? name : undefined;
 }
 
-function pickCoverFileName(
-  rels: MdRelationship[] | undefined,
-): string | undefined {
+function pickCoverFileName(rels: MdRelationship[] | undefined): string | undefined {
   const rel = rels?.find((r) => r.type === "cover_art");
   const fileName = rel?.attributes?.["fileName"];
   return typeof fileName === "string" ? fileName : undefined;
 }
-
-// ─── The adapter ───────────────────────────────────────────────────
 
 export class MangaDexAdapter implements SourceAdapter {
   readonly sourceId = "mangadex";
@@ -68,12 +69,13 @@ export class MangaDexAdapter implements SourceAdapter {
     });
   }
 
-  /** Map one MangaDex manga item → our MangaWire shape. */
   private mapManga(item: MdMangaItem): MangaWire {
     const coverFile = pickCoverFileName(item.relationships);
     const coverUrl = coverFile
       ? `https://uploads.mangadex.org/covers/${item.id}/${coverFile}.256.jpg`
       : PLACEHOLDER_COVER;
+
+    const lastChapter = item.attributes.lastChapter;
 
     return {
       sourceId: this.sourceId,
@@ -83,30 +85,62 @@ export class MangaDexAdapter implements SourceAdapter {
       author: pickAuthorName(item.relationships),
       status: item.attributes.status,
       description: pickLocalized(item.attributes.description),
+      lastChapter:
+        lastChapter && lastChapter.trim().length > 0 ? lastChapter : null,
     };
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // search — Step 5.3
-  // ═══════════════════════════════════════════════════════════════
-  async search(query: string): Promise<MangaWire[]> {
+  async search(
+    query: string,
+    sort?: string | null,
+    tags?: string[],
+  ): Promise<MangaWire[]> {
     const trimmed = query.trim();
+    const trimmedSort = (sort ?? "").trim().toLowerCase();
+    const tagList = tags ?? [];
 
     const params = new URLSearchParams();
     params.set("limit", "20");
     params.append("includes[]", "cover_art");
     params.append("includes[]", "author");
-    // Content filter — mainstream manga only. Library-specific adult
-    // content is excluded by default.
     params.append("contentRating[]", "safe");
     params.append("contentRating[]", "suggestive");
 
-    if (trimmed.length === 0) {
-      // Empty query → trending. Sorted by follows (most popular first).
-      params.set("order[followedCount]", "desc");
-    } else {
+    // Apply tag filters (AND mode — manga must have all selected tags).
+    if (tagList.length > 0) {
+      for (const tag of tagList) {
+        params.append("includedTags[]", tag);
+      }
+      params.set("includedTagsMode", "AND");
+    }
+
+    // Sort strategy: explicit sort overrides query behavior.
+    if (trimmedSort.length > 0) {
+      switch (trimmedSort) {
+        case "trending":
+          params.set("order[followedCount]", "desc");
+          break;
+        case "new":
+          params.set("order[latestUploadedChapter]", "desc");
+          params.set("hasAvailableChapters", "true");
+          break;
+        case "top":
+          params.set("order[rating]", "desc");
+          params.set("hasAvailableChapters", "true");
+          break;
+        case "recent":
+          params.set("order[createdAt]", "desc");
+          params.set("hasAvailableChapters", "true");
+          break;
+      }
+    } else if (trimmed.length > 0) {
       params.set("title", trimmed);
       params.set("order[relevance]", "desc");
+    } else if (tagList.length > 0) {
+      // Tag-only search (no query, no sort) — order by popularity.
+      params.set("order[followedCount]", "desc");
+    } else {
+      params.set("order[followedCount]", "desc");
     }
 
     const res = await this.apiFetch(`/manga?${params.toString()}`);
@@ -119,9 +153,6 @@ export class MangaDexAdapter implements SourceAdapter {
     return body.data.map((item) => this.mapManga(item));
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // getMangaInfo — single manga by ID
-  // ═══════════════════════════════════════════════════════════════
   async getMangaInfo(mangaId: string): Promise<MangaWire> {
     const params = new URLSearchParams();
     params.append("includes[]", "cover_art");
@@ -137,15 +168,7 @@ export class MangaDexAdapter implements SourceAdapter {
     return this.mapManga(body.data);
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // getChapterList — all chapters of a manga
-  // ═══════════════════════════════════════════════════════════════
   async getChapterList(mangaId: string): Promise<ChapterWire[]> {
-    // The /feed endpoint returns chapters (the /manga/:id endpoint only
-    // returns aggregate counts). limit=500 is the API max per page — for
-    // long-running series we'd paginate, but 500 covers most.
-    // Languages: "en" first; we could fan out to all languages but that
-    // balloons the response. For learning scope: English only.
     const params = new URLSearchParams();
     params.set("limit", "500");
     params.append("translatedLanguage[]", "en");
@@ -174,38 +197,28 @@ export class MangaDexAdapter implements SourceAdapter {
       }>;
     };
 
-    // Filter out external chapters — they have no pages on MangaDex servers.
-    // (MangaDex has "external" chapters that link to official sites; our
-    // reader can't serve them.)
     const usable = body.data.filter((c) => c.attributes.pages > 0);
 
     const chapters: ChapterWire[] = usable.map((c) => ({
       chapterId: c.id,
-      // chapter number can be "" or null — fall back to the volume or "?"
       number: c.attributes.chapter || "?",
       title: c.attributes.title ?? undefined,
       pageCount: c.attributes.pages,
       publishedAt: c.attributes.publishAt,
     }));
 
-    // Sort numerically — MangaDex returns in publication order, which
-    // puts "10" before "2" as strings. Parse as double; non-numeric
-    // (oneshots, extras) go to the end.
     chapters.sort((a, b) => {
       const an = parseFloat(a.number);
       const bn = parseFloat(b.number);
       if (isNaN(an) && isNaN(bn)) return 0;
       if (isNaN(an)) return 1;
       if (isNaN(bn)) return -1;
-            return an - bn;
+      return an - bn;
     });
 
     return chapters;
   }
 
-  // ═══════════════════════════════════════════════════════════════
-  // getPageUrls — already implemented in 5.1
-  // ═══════════════════════════════════════════════════════════════
   async getPageUrls(
     chapterId: string,
     quality: Quality,
@@ -229,6 +242,21 @@ export class MangaDexAdapter implements SourceAdapter {
       index,
       url: `${data.baseUrl}/${qualityPath}/${data.chapter.hash}/${filename}`,
       quality,
+    }));
+  }
+
+  async getTags(): Promise<TagWire[]> {
+    const res = await this.apiFetch("/manga/tag");
+    if (!res.ok) {
+      throw new Error(
+        `MangaDex getTags failed: ${res.status} ${res.statusText}`,
+      );
+    }
+    const body = (await res.json()) as { data: MdTagItem[] };
+    return body.data.map((t) => ({
+      id: t.id,
+      name: pickLocalized(t.attributes.name) ?? "Unknown",
+      group: t.attributes.group,
     }));
   }
 }
