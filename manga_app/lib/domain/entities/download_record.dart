@@ -71,6 +71,7 @@ class DownloadRecord extends Equatable {
   bool get isComplete =>
       status == DownloadStatus.done && pagesDone >= pageCount;
   DownloadRecord copyWith({
+    int? pageCount,
     int? pagesDone,
     DownloadStatus? status,
     int? sizeBytes,
@@ -86,7 +87,7 @@ class DownloadRecord extends Equatable {
       chapterTitle: chapterTitle,
       mangaTitle: mangaTitle,
       folderPath: folderPath ?? this.folderPath,
-      pageCount: pageCount,
+      pageCount: pageCount ?? this.pageCount,
       pagesDone: pagesDone ?? this.pagesDone,
       status: status ?? this.status,
       sizeBytes: sizeBytes ?? this.sizeBytes,

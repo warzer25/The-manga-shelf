@@ -42,11 +42,12 @@ Future<void> main() async {
         libraryRepositoryProvider.overrideWithValue(
           HiveLibraryRepository(favoritesBox, progressBox),
         ),
-        mangaRepositoryProvider.overrideWithValue(
-          MangaRepositoryImpl(
-            MangaApiClient(baseUrl: 'https://worker.warzer97.workers.dev'),
-          ),
+        mangaApiClientProvider.overrideWithValue(
+          MangaApiClient(baseUrl: 'https://worker.warzer97.workers.dev'),
         ),
+        mangaRepositoryProvider.overrideWith((ref) {
+          return MangaRepositoryImpl(ref.watch(mangaApiClientProvider));
+        }),
         downloadRepositoryProvider.overrideWithValue(downloadRepository),
       ],
       child: const MangaApp(),

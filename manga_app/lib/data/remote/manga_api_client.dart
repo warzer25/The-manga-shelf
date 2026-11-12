@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../../domain/entities/app_failure.dart';
+
 /// HTTP client for the Cloudflare Worker backend.
 ///
 /// Every method returns **raw JSON maps** — no domain entities. Mapping
@@ -60,7 +61,9 @@ class MangaApiClient {
     final json = await _getJson(uri);
     final chapters = json['chapters'];
     if (chapters is! List) {
-      throw const UnknownFailure('Unexpected chapters response: missing "chapters"');
+      throw const UnknownFailure(
+        'Unexpected chapters response: missing "chapters"',
+      );
     }
     return chapters.cast<Map<String, dynamic>>();
   }
@@ -97,7 +100,6 @@ class MangaApiClient {
     } on SocketException catch (e) {
       throw OfflineFailure('GET $uri failed (socket): ${e.message}');
     } catch (e) {
-      // http.Client wraps some SocketExceptions in ClientException
       final msg = e.toString();
       if (msg.contains('SocketException') ||
           msg.contains('Failed host lookup') ||

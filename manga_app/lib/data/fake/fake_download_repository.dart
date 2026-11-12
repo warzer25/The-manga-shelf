@@ -43,6 +43,15 @@ class FakeDownloadRepository implements DownloadRepository {
   }
 
   @override
+  Future<List<PageRef>?> getLocalPages(
+      MangaKey mangaKey,
+      String chapterId,
+      ) async {
+    // Fake never has real files — always fall through to network.
+    return null;
+  }
+
+  @override
   Future<List<DownloadRecord>> getAllDownloads() async => _allRecords();
 
   @override
@@ -58,7 +67,6 @@ class FakeDownloadRepository implements DownloadRepository {
     String? chapterTitle,
     required List<PageRef> pages,
   }) async {
-    // In the fake, "download" is instant success.
     final record = DownloadRecord(
       mangaKey: mangaKey,
       chapterId: chapterId,
@@ -102,10 +110,10 @@ class FakeDownloadRepository implements DownloadRepository {
           (sum, r) => sum + r.sizeBytes,
     );
   }
+
   @override
   Future<void> reconcileOnStartup() async {
-    // In-memory fake has nothing to reconcile; the real impl will handle
-    // the app-restart-mid-download case here.
+    // In-memory fake has nothing to reconcile.
   }
 
   List<DownloadRecord> _allRecords() {
@@ -116,13 +124,5 @@ class FakeDownloadRepository implements DownloadRepository {
         return bt.compareTo(at);
       });
     return List.unmodifiable(list);
-  }
-  @override
-  Future<List<PageRef>?> getLocalPages(
-      MangaKey mangaKey,
-      String chapterId,
-      ) async {
-    // Fake never has real files — always fall through to network.
-    return null;
   }
 }

@@ -1,5 +1,4 @@
 import { MangaDexAdapter } from "./adapters/mangadex";
-import { handleNyaaSearch } from "./nyaa";
 import type { SourceAdapter } from "./adapters/base";
 import type { Quality } from "./types";
 
@@ -63,14 +62,14 @@ function parseQuality(raw: string | null): Quality {
 
 function handleStatus(): Response {
   return textResponse(
-    "Manga App Worker — Stage 5 router\n\n" +
+    "Manga App Worker\n\n" +
       "Routes:\n" +
       "  GET /                                                   this page\n" +
       "  GET /test?chapterId=UUID                                legacy spike test\n" +
       "  GET /source/mangadex/chapter/:id/pages?quality=...     page refs (proxied)\n" +
-  	  "  GET /source/mangadex/search?q=...                      search / trending\n" +
-  	        "  GET /source/mangadex/manga/:id                          manga info\n" +
-            "  GET /source/mangadex/manga/:id/chapters                 chapter list\n" +
+      "  GET /source/mangadex/search?q=...                      search / trending\n" +
+      "  GET /source/mangadex/manga/:id                          manga info\n" +
+      "  GET /source/mangadex/manga/:id/chapters                 chapter list\n" +
       "  GET /proxy?url=https://...                              image stream with edge cache\n",
   );
 }
@@ -99,7 +98,9 @@ async function handleTest(url: URL, env: Env): Promise<Response> {
   }
 
   const bytes = await res.arrayBuffer();
-  const contentType = (res.headers.get("content-type") ?? "image/jpeg").split(";")[0].trim();
+  const contentType = (res.headers.get("content-type") ?? "image/jpeg")
+    .split(";")[0]
+    .trim();
   const imageBlob = new Blob([bytes], { type: contentType });
 
   const { Bucket } = await import("@upstash/blob");
@@ -155,6 +156,7 @@ async function handleChapterPages(
 
   return jsonResponse({ pages: proxied });
 }
+
 /**
  * Search mangas by title (or trending if query is empty).
  */
@@ -176,6 +178,7 @@ async function handleSearch(
     );
   }
 }
+
 /**
  * Single manga info by ID.
  */
@@ -219,6 +222,7 @@ async function handleChapterList(
     );
   }
 }
+
 /**
  * Streaming image proxy with Cloudflare edge cache.
  *
@@ -270,10 +274,9 @@ async function handleProxy(url: URL, env: Env): Promise<Response> {
     );
   }
 
-  const contentType =
-    (upstream.headers.get("content-type") ?? "image/jpeg")
-      .split(";")[0]
-      .trim();
+  const contentType = (upstream.headers.get("content-type") ?? "image/jpeg")
+    .split(";")[0]
+    .trim();
 
   const response = new Response(upstream.body, {
     status: 200,
@@ -284,8 +287,7 @@ async function handleProxy(url: URL, env: Env): Promise<Response> {
     },
   });
 
-  // Store in edge cache — non-blocking on failure (caches.default can fail
-  // silently on workers.dev free tier; the route still works without cache).
+  // Store in edge cache — non-blocking on failure.
   try {
     await cache.put(cacheKey, response.clone());
   } catch {
@@ -319,6 +321,7 @@ export default {
     if (path === "/proxy") {
       return handleProxy(url, env);
     }
+
     // /source/:sourceId/search?q=...
     const searchMatch = path.match(/^\/source\/([^/]+)\/search$/);
     if (searchMatch) {
@@ -326,6 +329,7 @@ export default {
       const q = url.searchParams.get("q") ?? "";
       return handleSearch(sourceId, q, env);
     }
+
     // /source/:sourceId/manga/:mangaId
     const mangaMatch = path.match(/^\/source\/([^/]+)\/manga\/([^/]+)$/);
     if (mangaMatch) {
@@ -341,6 +345,7 @@ export default {
       const [, sourceId, mangaId] = chaptersMatch;
       return handleChapterList(sourceId, mangaId, env);
     }
+
     // /source/:sourceId/chapter/:chapterId/pages
     const pagesMatch = path.match(
       /^\/source\/([^/]+)\/chapter\/([^/]+)\/pages$/,
@@ -349,9 +354,7 @@ export default {
       const [, sourceId, chapterId] = pagesMatch;
       return handleChapterPages(sourceId, chapterId, url, env);
     }
-	if (path === "/nyaa/search") {
-		return handleNyaaSearch(url, env);
-    }
+
     return textResponse("Not found", 404);
   },
 };

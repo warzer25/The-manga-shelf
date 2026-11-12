@@ -17,7 +17,6 @@ import 'hive_converters.dart';
 /// **Queue architecture:** [enqueue] adds an item to an in-memory FIFO queue
 /// and kicks off a sequential processor (one download at a time). Sequential
 /// is intentional — simpler, gentler on the Worker proxy, easier to resume.
-/// Parallel downloads can be added later behind the same interface.
 ///
 /// **Resume:** for each page, we check if `page_XXX.jpg` already exists on
 /// disk. If yes, skip. This handles both "resumed from pause" and "app
@@ -67,6 +66,7 @@ class HiveDownloadRepository implements DownloadRepository {
     if (raw == null) return null;
     return DownloadRecordCodec.decode(raw as Map<dynamic, dynamic>);
   }
+
   @override
   Future<List<PageRef>?> getLocalPages(
       MangaKey mangaKey,
@@ -86,6 +86,7 @@ class HiveDownloadRepository implements DownloadRepository {
       growable: false,
     );
   }
+
   @override
   Future<List<DownloadRecord>> getAllDownloads() async => _readAll();
 
@@ -106,17 +107,14 @@ class HiveDownloadRepository implements DownloadRepository {
   }) async {
     final existing = await getRecord(mangaKey, chapterId);
 
-    // Already complete → no-op.
     if (existing != null && existing.status == DownloadStatus.done) return;
 
-    // Already queued/downloading → no-op.
     if (existing != null &&
         (existing.status == DownloadStatus.queued ||
             existing.status == DownloadStatus.downloading)) {
       return;
     }
 
-    // Build (or rebuild) the record.
     final record = existing == null
         ? DownloadRecord(
       mangaKey: mangaKey,
@@ -124,9 +122,7 @@ class HiveDownloadRepository implements DownloadRepository {
       chapterNumber: chapterNumber,
       chapterTitle: chapterTitle,
       mangaTitle: mangaTitle,
-      folderPath: _fileStore
-          .chapterDir(mangaKey, chapterId)
-          .path,
+      folderPath: _fileStore.chapterDir(mangaKey, chapterId).path,
       pageCount: pages.length,
       pagesDone: 0,
       status: DownloadStatus.queued,
@@ -163,12 +159,9 @@ class HiveDownloadRepository implements DownloadRepository {
 
   @override
   Future<void> delete(MangaKey mangaKey, String chapterId) async {
-    // Cancel if in-flight, so the loop stops writing.
     _queue.removeWhere(
           (i) => i.mangaKey == mangaKey && i.chapterId == chapterId,
     );
-    // Delete record first, then files — so the download loop sees the
-    // record is gone and stops.
     await _recordsBox.delete(_recordKey(mangaKey, chapterId));
     await _fileStore.deleteChapter(mangaKey, chapterId);
     _emitRecords();
@@ -221,8 +214,6 @@ class HiveDownloadRepository implements DownloadRepository {
         try {
           await _downloadChapter(item);
         } catch (e) {
-          // Safety net — _downloadChapter already handles its own errors.
-          // If something escaped, mark the chapter failed and continue.
           final record = await getRecord(item.mangaKey, item.chapterId);
           if (record != null) {
             final failed = record.copyWith(
@@ -244,7 +235,6 @@ class HiveDownloadRepository implements DownloadRepository {
     await getRecord(item.mangaKey, item.chapterId);
     if (record == null) return;
 
-    // Mark downloading.
     record = record.copyWith(
       status: DownloadStatus.downloading,
       clearError: true,
@@ -253,12 +243,10 @@ class HiveDownloadRepository implements DownloadRepository {
     _emitProgress(record);
 
     for (int i = 0; i < item.pages.length; i++) {
-      // Cancellation / deletion check before each page.
       final current = await getRecord(item.mangaKey, item.chapterId);
-      if (current == null) return; // deleted mid-download
-      if (current.status != DownloadStatus.downloading) return; // paused
+      if (current == null) return;
+      if (current.status != DownloadStatus.downloading) return;
 
-      // Resume check — skip pages already on disk.
       if (_fileStore
           .pageFile(item.mangaKey, item.chapterId, i)
           .existsSync()) {
@@ -282,7 +270,6 @@ class HiveDownloadRepository implements DownloadRepository {
           bytes: bytes,
         );
 
-        // Re-read to confirm record still exists (delete race).
         final after = await getRecord(item.mangaKey, item.chapterId);
         if (after == null || after.status != DownloadStatus.downloading) {
           return;
@@ -305,7 +292,6 @@ class HiveDownloadRepository implements DownloadRepository {
       }
     }
 
-    // Complete — recompute size from disk for accuracy after resume.
     final accurateSize =
     await _fileStore.folderSize(item.mangaKey, item.chapterId);
     final done = record!.copyWith(

@@ -1,15 +1,15 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/chapter.dart';
+import '../../domain/entities/download_record.dart';
 import '../../domain/entities/manga.dart';
 import '../../domain/entities/manga_key.dart';
 import '../providers/data_providers.dart';
 import '../providers/usecase_providers.dart';
 import '../widgets/error_view.dart';
-import '../../domain/entities/download_record.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 
 class DetailScreen extends ConsumerWidget {
   const DetailScreen({
@@ -159,7 +159,7 @@ class _NoChaptersNotice extends StatelessWidget {
           Text(
             "This title's chapters are only available as external links to the "
                 "publisher's site, or they were removed after a takedown request. "
-                "Try another manga — or add a second source later.",
+                "Try another manga.",
             style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
             textAlign: TextAlign.center,
           ),
@@ -192,7 +192,9 @@ class _Header extends StatelessWidget {
                 fit: BoxFit.cover,
                 placeholder: (context, url) => Container(
                   color: Colors.grey.shade200,
-                  child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
                 errorWidget: (context, url, error) => Container(
                   color: Colors.grey.shade300,
@@ -246,7 +248,6 @@ class _ChapterTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Look up this chapter's download status (if any).
     DownloadRecord? record;
     final downloads = ref.watch(downloadsProvider).value;
     if (downloads != null) {
@@ -325,14 +326,14 @@ class _DownloadButton extends ConsumerWidget {
       );
     }
 
-    // Not downloaded, or paused/failed → allow download/resume.
     return IconButton(
       icon: Icon(
         status == DownloadStatus.paused || status == DownloadStatus.failed
             ? Icons.refresh
             : Icons.download_outlined,
       ),
-      tooltip: status == DownloadStatus.paused || status == DownloadStatus.failed
+      tooltip: status == DownloadStatus.paused ||
+          status == DownloadStatus.failed
           ? 'Resume download'
           : 'Download chapter',
       onPressed: () async {
