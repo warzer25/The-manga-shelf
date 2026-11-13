@@ -1,25 +1,22 @@
 import 'package:equatable/equatable.dart';
 
-/// User-configurable app settings. Persisted to Hive via SettingsNotifier.
 class AppSettings extends Equatable {
   const AppSettings({
-    this.themeMode = 'dark', // 'dark' | 'light'
+    this.themeMode = 'dark',
     this.quality = 'data-saver',
     this.preferredSourceId = 'mangadex',
-    this.storageCapBytes = 2 * 1024 * 1024 * 1024, // 2 GB
+    this.storageCapBytes = 2 * 1024 * 1024 * 1024,
+    this.showAdultContent = false,
   });
 
-  /// `'dark'` or `'light'`. Default: dark.
   final String themeMode;
-
-  /// `'data'` (original) or `'data-saver'` (compressed).
   final String quality;
-
-  /// Which manga source to search against by default.
   final String preferredSourceId;
-
-  /// Soft cap for downloaded content.
   final int storageCapBytes;
+
+  /// When true, search results and Home carousels include `erotica` and
+  /// `pornographic` rated manga. Off by default.
+  final bool showAdultContent;
 
   bool get isDark => themeMode == 'dark';
 
@@ -28,16 +25,23 @@ class AppSettings extends Equatable {
     String? quality,
     String? preferredSourceId,
     int? storageCapBytes,
+    bool? showAdultContent,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       quality: quality ?? this.quality,
       preferredSourceId: preferredSourceId ?? this.preferredSourceId,
       storageCapBytes: storageCapBytes ?? this.storageCapBytes,
+      showAdultContent: showAdultContent ?? this.showAdultContent,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [themeMode, quality, preferredSourceId, storageCapBytes];
+  List<Object?> get props => [
+        themeMode,
+        quality,
+        preferredSourceId,
+        storageCapBytes,
+        showAdultContent,
+      ];
 }

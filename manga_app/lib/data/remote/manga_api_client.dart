@@ -22,6 +22,8 @@ class MangaApiClient {
     required String sourceId,
     String? sort,
     List<String> tags = const [],
+    int offset = 0,
+    bool nsfwEnabled = false,
   }) async {
     final params = <String, String>{'q': query};
     if (sort != null && sort.isNotEmpty) {
@@ -29,6 +31,12 @@ class MangaApiClient {
     }
     if (tags.isNotEmpty) {
       params['tags'] = tags.join(',');
+    }
+    if (offset > 0) {
+      params['offset'] = offset.toString();
+    }
+    if (nsfwEnabled) {
+      params['nsfw'] = 'true';
     }
     final uri = Uri.parse('$baseUrl/source/$sourceId/search')
         .replace(queryParameters: params);

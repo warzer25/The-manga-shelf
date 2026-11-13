@@ -3,11 +3,6 @@ import 'package:hive/hive.dart';
 
 import '../../domain/entities/app_settings.dart';
 
-/// Settings persisted to the `settings` Hive box.
-///
-/// The box is opened in `main()` before `runApp` so this notifier can read
-/// synchronously in `build()`. Writes are fire-and-forget — Hive flushes
-/// small writes instantly.
 class SettingsNotifier extends Notifier<AppSettings> {
   Box<dynamic> get _box => Hive.box<dynamic>('settings');
 
@@ -21,6 +16,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       storageCapBytes:
           _box.get('storageCapBytes', defaultValue: 2 * 1024 * 1024 * 1024)
               as int,
+      showAdultContent:
+          _box.get('showAdultContent', defaultValue: false) as bool,
     );
   }
 
@@ -42,6 +39,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setStorageCap(int bytes) {
     _box.put('storageCapBytes', bytes);
     state = state.copyWith(storageCapBytes: bytes);
+  }
+
+  void setShowAdultContent(bool value) {
+    _box.put('showAdultContent', value);
+    state = state.copyWith(showAdultContent: value);
   }
 }
 

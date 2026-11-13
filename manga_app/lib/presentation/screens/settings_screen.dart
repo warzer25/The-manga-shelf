@@ -54,6 +54,23 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
+          const _SectionHeader('Content'),
+          SwitchListTile(
+            secondary: Icon(
+              Icons.explicit_outlined,
+              color: ref.watch(nsfwChipProvider) ? Colors.red.shade600 : null,
+            ),
+            title: const Text('Show NSFW content'),
+            subtitle: const Text(
+              'Include erotica and pornographic titles in search results. '
+                  'Resets to off when the app closes.',
+            ),
+            isThreeLine: true,
+            value: ref.watch(nsfwChipProvider),
+            onChanged: (value) =>
+                ref.read(nsfwChipProvider.notifier).set(value),
+          ),
+          const Divider(),
 
           const _SectionHeader('Storage'),
           ListTile(
@@ -69,6 +86,19 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const Divider(),
 
+          const _SectionHeader('Content'),
+          SwitchListTile(
+            secondary: const Icon(Icons.explicit_outlined),
+            title: const Text('Show adult content'),
+            subtitle: const Text(
+              'Include erotica and pornographic ratings. Off by default.',
+            ),
+            value: settings.showAdultContent,
+            onChanged: (v) => notifier.setShowAdultContent(v),
+          ),
+
+          const Divider(),
+
           const _SectionHeader('About'),
           const ListTile(
             leading: Icon(Icons.source_outlined),
@@ -82,7 +112,7 @@ class SettingsScreen extends ConsumerWidget {
           const ListTile(
             leading: Icon(Icons.info_outline),
             title: Text('App version'),
-            subtitle: Text('0.1.0'),
+            subtitle: Text('Manga Shelf 1.0.0'),
           ),
           const SizedBox(height: 24),
         ],

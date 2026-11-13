@@ -59,24 +59,32 @@ class FakeMangaRepository implements MangaRepository {
     required String sourceId,
     String? sort,
     List<String> tags = const [],
+    int offset = 0,
+    bool nsfwEnabled = false,
   }) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     if (sourceId != _sourceId) return const [];
-    if (tags.isNotEmpty) return const []; // Fake has no tags.
+    if (tags.isNotEmpty) return const [];
+
     final q = query.trim().toLowerCase();
-    if (q.isEmpty) return _allMangas;
-    return _allMangas
+    final filtered = q.isEmpty
+        ? _allMangas
+        : _allMangas
         .where((m) => m.title.toLowerCase().contains(q))
         .toList(growable: false);
+
+    const pageSize = 2;
+    if (offset >= filtered.length) return const [];
+    return filtered.skip(offset).take(pageSize).toList(growable: false);
   }
 
   @override
   Future<({Manga manga, List<Chapter> chapters})> getMangaDetail(
-    MangaKey key,
-  ) async {
+      MangaKey key,
+      ) async {
     if (latency > Duration.zero) await Future<void>.delayed(latency);
     final manga = _allMangas.firstWhere(
-      (m) => m.key == key,
+          (m) => m.key == key,
       orElse: () => throw StateError('FakeMangaRepository: unknown manga $key'),
     );
     return (manga: manga, chapters: _chaptersFor(key));

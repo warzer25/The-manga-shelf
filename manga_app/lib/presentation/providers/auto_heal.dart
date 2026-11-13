@@ -45,7 +45,7 @@ class _AutoHealState extends ConsumerState<AutoHeal> {
         ref.invalidate(newChaptersProvider);
         ref.invalidate(topRatedProvider);
         ref.invalidate(recentlyAddedProvider);
-        ref.invalidate(searchResultsProvider);
+        ref.invalidate(searchPaginationProvider);
         ref.invalidate(mangaDetailProvider);
         ref.invalidate(chapterPagesProvider);
       }

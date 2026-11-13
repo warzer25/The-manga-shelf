@@ -17,20 +17,24 @@ class MangaRepositoryImpl implements MangaRepository {
     required String sourceId,
     String? sort,
     List<String> tags = const [],
+    int offset = 0,
+    bool nsfwEnabled = false,
   }) async {
     final items = await _api.search(
       query: query,
       sourceId: sourceId,
       sort: sort,
       tags: tags,
+      offset: offset,
+      nsfwEnabled: nsfwEnabled,
     );
     return items.map(_mapManga).toList(growable: false);
   }
 
   @override
   Future<({Manga manga, List<Chapter> chapters})> getMangaDetail(
-    MangaKey key,
-  ) async {
+      MangaKey key,
+      ) async {
     final mangaJson = await _api.getMangaInfo(
       sourceId: key.sourceId,
       mangaId: key.mangaId,
@@ -67,19 +71,19 @@ class MangaRepositoryImpl implements MangaRepository {
     final items = await _api.getTags(sourceId: sourceId);
     return items
         .map((j) => Tag(
-              id: j['id'] as String,
-              name: j['name'] as String,
-              group: j['group'] as String,
-            ))
+      id: j['id'] as String,
+      name: j['name'] as String,
+      group: j['group'] as String,
+    ))
         .toList(growable: false);
   }
 
   Manga _mapManga(Map<String, dynamic> j) {
     final lastChapterRaw = j['lastChapter'] as String?;
     final lastChapter =
-        (lastChapterRaw != null && lastChapterRaw.trim().isNotEmpty)
-            ? lastChapterRaw
-            : null;
+    (lastChapterRaw != null && lastChapterRaw.trim().isNotEmpty)
+        ? lastChapterRaw
+        : null;
 
     return Manga(
       key: MangaKey(

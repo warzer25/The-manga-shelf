@@ -7,11 +7,6 @@ import 'tag_filter_sheet.dart';
 
 const int kMaxSelectedTags = 5;
 
-/// Inline chip row on the Search screen.
-///
-/// Shows "All" + all genre tags + "More filters" button.
-/// Tapping a chip toggles its selection. Multi-select uses AND mode —
-/// results must have all selected tags.
 class TagChipRow extends ConsumerWidget {
   const TagChipRow({super.key});
 
@@ -19,6 +14,7 @@ class TagChipRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tagsAsync = ref.watch(tagsProvider);
     final selected = ref.watch(selectedFilterTagsProvider);
+    final nsfwActive = ref.watch(nsfwChipProvider);
     final notifier = ref.read(selectedFilterTagsProvider.notifier);
     final palette = Theme.of(context).extension<AppPalette>()!;
 
@@ -54,22 +50,25 @@ class TagChipRow extends ConsumerWidget {
             children: [
               _Chip(
                 label: 'All',
-                selected: selected.isEmpty,
-                onTap: notifier.clear,
+                selected: selected.isEmpty && !nsfwActive,
+                onTap: () {
+                  notifier.clear();
+                  ref.read(nsfwChipProvider.notifier).set(false);
+                },
               ),
               for (final tag in genres) ...[
                 const SizedBox(width: 8),
                 _Chip(
                   label: tag.name,
                   selected: selected.contains(tag.id),
-                  onTap: () => _toggleTag(
-                    context,
-                    ref,
-                    selected,
-                    tag.id,
-                  ),
+                  onTap: () => _toggleTag(context, ref, selected, tag.id),
                 ),
               ],
+              const SizedBox(width: 8),
+              _AdultChip(
+                selected: nsfwActive,
+                onTap: () => ref.read(nsfwChipProvider.notifier).toggle(),
+              ),
               const SizedBox(width: 8),
               _MoreFiltersChip(
                 count: selected.length,
@@ -96,9 +95,7 @@ class TagChipRow extends ConsumerWidget {
       if (next.length >= kMaxSelectedTags) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Maximum $kMaxSelectedTags filters selected',
-            ),
+            content: Text('Maximum $kMaxSelectedTags filters selected'),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -155,6 +152,56 @@ class _Chip extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : palette.textSecondary,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdultChip extends StatelessWidget {
+  const _AdultChip({required this.selected, required this.onTap});
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  static const _red = Color(0xFFDC2626);
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? _red : palette.surfaceElevated,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? _red : palette.border,
+            width: selected ? 0 : 0.5,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.explicit,
+              size: 14,
+              color: selected ? Colors.white : _red,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'Adult',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : palette.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     );

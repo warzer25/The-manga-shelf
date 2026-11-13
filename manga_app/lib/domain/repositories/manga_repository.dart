@@ -10,6 +10,8 @@ abstract class MangaRepository {
     required String sourceId,
     String? sort,
     List<String> tags = const [],
+    int offset = 0,
+    bool nsfwEnabled = false,
   });
 
   Future<({Manga manga, List<Chapter> chapters})> getMangaDetail(MangaKey key);
@@ -20,6 +22,5 @@ abstract class MangaRepository {
     required String quality,
   });
 
-  /// Fetch the tag list from the source. Cached for the app session.
   Future<List<Tag>> getTags({required String sourceId});
 }

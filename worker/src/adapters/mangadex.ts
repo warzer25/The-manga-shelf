@@ -94,6 +94,8 @@ export class MangaDexAdapter implements SourceAdapter {
     query: string,
     sort?: string | null,
     tags?: string[],
+    offset: number = 0,
+    nsfw: boolean = false,
   ): Promise<MangaWire[]> {
     const trimmed = query.trim();
     const trimmedSort = (sort ?? "").trim().toLowerCase();
@@ -101,12 +103,17 @@ export class MangaDexAdapter implements SourceAdapter {
 
     const params = new URLSearchParams();
     params.set("limit", "20");
+    params.set("offset", String(offset));
     params.append("includes[]", "cover_art");
     params.append("includes[]", "author");
+
     params.append("contentRating[]", "safe");
     params.append("contentRating[]", "suggestive");
+    if (nsfw) {
+      params.append("contentRating[]", "erotica");
+      params.append("contentRating[]", "pornographic");
+    }
 
-    // Apply tag filters (AND mode — manga must have all selected tags).
     if (tagList.length > 0) {
       for (const tag of tagList) {
         params.append("includedTags[]", tag);
@@ -114,7 +121,6 @@ export class MangaDexAdapter implements SourceAdapter {
       params.set("includedTagsMode", "AND");
     }
 
-    // Sort strategy: explicit sort overrides query behavior.
     if (trimmedSort.length > 0) {
       switch (trimmedSort) {
         case "trending":
@@ -136,9 +142,6 @@ export class MangaDexAdapter implements SourceAdapter {
     } else if (trimmed.length > 0) {
       params.set("title", trimmed);
       params.set("order[relevance]", "desc");
-    } else if (tagList.length > 0) {
-      // Tag-only search (no query, no sort) — order by popularity.
-      params.set("order[followedCount]", "desc");
     } else {
       params.set("order[followedCount]", "desc");
     }
@@ -175,6 +178,8 @@ export class MangaDexAdapter implements SourceAdapter {
     params.append("order[chapter]", "asc");
     params.append("contentRating[]", "safe");
     params.append("contentRating[]", "suggestive");
+    params.append("contentRating[]", "erotica");
+    params.append("contentRating[]", "pornographic");
 
     const res = await this.apiFetch(
       `/manga/${mangaId}/feed?${params.toString()}`,

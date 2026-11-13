@@ -65,7 +65,7 @@ class MangaApp extends ConsumerWidget {
     );
 
     return MaterialApp.router(
-      title: 'Manga App',
+      title: 'Manga Shelf',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

@@ -165,6 +165,8 @@ async function handleSearch(
   query: string,
   sort: string | null,
   tagsCsv: string | null,
+  offsetStr: string | null,
+  nsfwStr: string | null,
   env: Env,
 ): Promise<Response> {
   const adapter = getAdapter(sourceId, env);
@@ -175,8 +177,12 @@ async function handleSearch(
     .map((t) => t.trim())
     .filter((t) => t.length > 0);
 
+  const offset = parseInt(offsetStr ?? "0", 10);
+  const safeOffset = isNaN(offset) || offset < 0 ? 0 : offset;
+  const nsfw = nsfwStr === "true";
+
   try {
-    const mangas = await adapter.search(query, sort, tags);
+    const mangas = await adapter.search(query, sort, tags, safeOffset, nsfw);
     return jsonResponse({ mangas });
   } catch (e) {
     return jsonResponse(
@@ -353,7 +359,9 @@ export default {
       const q = url.searchParams.get("q") ?? "";
       const sort = url.searchParams.get("sort");
       const tags = url.searchParams.get("tags");
-      return handleSearch(sourceId, q, sort, tags, env);
+      const offset = url.searchParams.get("offset");
+      const nsfw = url.searchParams.get("nsfw");
+      return handleSearch(sourceId, q, sort, tags, offset, nsfw, env);
     }
 
     const tagsMatch = path.match(/^\/source\/([^/]+)\/tags$/);

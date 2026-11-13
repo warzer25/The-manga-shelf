@@ -11,12 +11,16 @@ class SearchManga {
     required String sourceId,
     String? sort,
     List<String> tags = const [],
+    int offset = 0,
+    bool nsfwEnabled = false,
   }) {
     return _mangaRepository.search(
       query: query,
       sourceId: sourceId,
       sort: sort,
       tags: tags,
+      offset: offset,
+      nsfwEnabled: nsfwEnabled,
     );
   }
 }

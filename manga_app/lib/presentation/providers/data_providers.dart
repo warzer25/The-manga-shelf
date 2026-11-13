@@ -23,6 +23,23 @@ final qualityProvider = Provider<String>((ref) {
   return ref.watch(settingsProvider.select((s) => s.quality));
 });
 
+/// Global NSFW toggle.
+///
+/// When true, search requests include `erotica` and `pornographic` content
+/// ratings from MangaDex. Session-only — resets to false on app restart
+/// (deliberate: sensitive preference, opt-in per session).
+class NsfwChipNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+
+  void set(bool value) => state = value;
+}
+
+final nsfwChipProvider =
+NotifierProvider<NsfwChipNotifier, bool>(NsfwChipNotifier.new);
+
 // ═══════════════════════════════════════════════════════════════════
 // HOME — discover sections
 // ═══════════════════════════════════════════════════════════════════
@@ -34,7 +51,7 @@ final trendingProvider = FutureProvider.autoDispose<List<Manga>>((ref) async {
 });
 
 final newChaptersProvider =
-    FutureProvider.autoDispose<List<Manga>>((ref) async {
+FutureProvider.autoDispose<List<Manga>>((ref) async {
   final useCase = ref.watch(searchMangaProvider);
   final sourceId = ref.watch(preferredSourceIdProvider);
   return useCase.execute(query: '', sourceId: sourceId, sort: 'new');
@@ -47,64 +64,204 @@ final topRatedProvider = FutureProvider.autoDispose<List<Manga>>((ref) async {
 });
 
 final recentlyAddedProvider =
-    FutureProvider.autoDispose<List<Manga>>((ref) async {
+FutureProvider.autoDispose<List<Manga>>((ref) async {
   final useCase = ref.watch(searchMangaProvider);
   final sourceId = ref.watch(preferredSourceIdProvider);
   return useCase.execute(query: '', sourceId: sourceId, sort: 'recent');
 });
 
 // ═══════════════════════════════════════════════════════════════════
-// SEARCH — query + sort + tags
+// SEARCH — paginated infinite scroll
 // ═══════════════════════════════════════════════════════════════════
 
-/// Args for [searchResultsProvider]. Equatable so tags (a List) compare
-/// by value, not by reference — otherwise the family cache breaks.
 class SearchArgs extends Equatable {
   const SearchArgs({
     required this.query,
     this.sort,
     this.tags = const [],
+    this.nsfwEnabled = false,
   });
 
   final String query;
   final String? sort;
   final List<String> tags;
+  final bool nsfwEnabled;
+
+  bool get isEmpty =>
+      query.trim().isEmpty &&
+          tags.isEmpty &&
+          (sort == null || sort!.isEmpty) &&
+          !nsfwEnabled;
 
   @override
-  List<Object?> get props => [query, sort, tags];
+  List<Object?> get props => [query, sort, tags, nsfwEnabled];
 }
 
-final searchResultsProvider = FutureProvider.autoDispose
-    .family<List<Manga>, SearchArgs>((ref, args) async {
-  final hasQuery = args.query.trim().isNotEmpty;
-  final hasSort = args.sort != null && args.sort!.isNotEmpty;
-  final hasTags = args.tags.isNotEmpty;
-  if (!hasQuery && !hasSort && !hasTags) return const <Manga>[];
+class SearchPaginationState {
+  const SearchPaginationState({
+    required this.items,
+    required this.hasMore,
+    required this.isLoadingMore,
+    this.initialLoading = false,
+    this.initialError,
+    this.loadMoreError,
+  });
 
-  final useCase = ref.watch(searchMangaProvider);
-  final sourceId = ref.watch(preferredSourceIdProvider);
-  return useCase.execute(
-    query: args.query.trim(),
-    sourceId: sourceId,
-    sort: args.sort,
-    tags: args.tags,
-  );
-});
+  const SearchPaginationState.initial()
+      : items = const [],
+        hasMore = false,
+        isLoadingMore = false,
+        initialLoading = true,
+        initialError = null,
+        loadMoreError = null;
+
+  const SearchPaginationState.empty()
+      : items = const [],
+        hasMore = false,
+        isLoadingMore = false,
+        initialLoading = false,
+        initialError = null,
+        loadMoreError = null;
+
+  final List<Manga> items;
+  final bool hasMore;
+  final bool isLoadingMore;
+  final bool initialLoading;
+  final Object? initialError;
+  final Object? loadMoreError;
+
+  SearchPaginationState copyWith({
+    List<Manga>? items,
+    bool? hasMore,
+    bool? isLoadingMore,
+    bool? initialLoading,
+    Object? initialError,
+    Object? loadMoreError,
+    bool clearInitialError = false,
+    bool clearLoadMoreError = false,
+  }) {
+    return SearchPaginationState(
+      items: items ?? this.items,
+      hasMore: hasMore ?? this.hasMore,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      initialLoading: initialLoading ?? this.initialLoading,
+      initialError:
+      clearInitialError ? null : (initialError ?? this.initialError),
+      loadMoreError:
+      clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
+    );
+  }
+}
+
+const int _searchPageSize = 20;
+
+class SearchPaginationNotifier extends Notifier<SearchPaginationState> {
+  SearchPaginationNotifier(this.args);
+
+  final SearchArgs args;
+  bool _disposed = false;
+
+  @override
+  SearchPaginationState build() {
+    ref.onDispose(() => _disposed = true);
+    // Empty args → return empty state synchronously from build().
+    // Setting `state` inside build() is illegal in Riverpod and would
+    // leave the notifier stuck on `initialLoading: true` forever.
+    if (args.isEmpty) {
+      return const SearchPaginationState.empty();
+    }
+    _loadInitial();
+    return const SearchPaginationState.initial();
+  }
+
+  Future<void> _loadInitial() async {
+    // args is guaranteed non-empty here (checked in build).
+    try {
+      final useCase = ref.read(searchMangaProvider);
+      final sourceId = ref.read(preferredSourceIdProvider);
+      final items = await useCase.execute(
+        query: args.query.trim(),
+        sourceId: sourceId,
+        sort: args.sort,
+        tags: args.tags,
+        offset: 0,
+        nsfwEnabled: args.nsfwEnabled,
+      );
+      if (_disposed) return;
+      state = SearchPaginationState(
+        items: items,
+        hasMore: items.length >= _searchPageSize,
+        isLoadingMore: false,
+        initialLoading: false,
+      );
+    } catch (e) {
+      if (_disposed) return;
+      state = SearchPaginationState(
+        items: const [],
+        hasMore: false,
+        isLoadingMore: false,
+        initialLoading: false,
+        initialError: e,
+      );
+    }
+  }
+
+  Future<void> loadMore() async {
+    final current = state;
+    if (!current.hasMore) return;
+    if (current.isLoadingMore) return;
+    if (current.loadMoreError != null) return;
+
+    state = current.copyWith(isLoadingMore: true);
+
+    try {
+      final useCase = ref.read(searchMangaProvider);
+      final sourceId = ref.read(preferredSourceIdProvider);
+      final more = await useCase.execute(
+        query: args.query.trim(),
+        sourceId: sourceId,
+        sort: args.sort,
+        tags: args.tags,
+        offset: current.items.length,
+        nsfwEnabled: args.nsfwEnabled,
+      );
+      if (_disposed) return;
+      state = state.copyWith(
+        items: [...current.items, ...more],
+        hasMore: more.length >= _searchPageSize,
+        isLoadingMore: false,
+        clearLoadMoreError: true,
+      );
+    } catch (e) {
+      if (_disposed) return;
+      state = state.copyWith(
+        isLoadingMore: false,
+        loadMoreError: e,
+      );
+    }
+  }
+
+  Future<void> retryLoadMore() async {
+    state = state.copyWith(clearLoadMoreError: true);
+    await loadMore();
+  }
+}
+
+final searchPaginationProvider = NotifierProvider.autoDispose
+    .family<SearchPaginationNotifier, SearchPaginationState, SearchArgs>(
+  SearchPaginationNotifier.new,
+);
 
 // ═══════════════════════════════════════════════════════════════════
-// TAGS — fetched once per session, grouped in UI
+// TAGS
 // ═══════════════════════════════════════════════════════════════════
 
-/// Not autoDispose — cached for the session. Tags are static on MangaDex.
 final tagsProvider = FutureProvider<List<Tag>>((ref) async {
   final useCase = ref.watch(getTagsProvider);
   final sourceId = ref.watch(preferredSourceIdProvider);
   return useCase.execute(sourceId: sourceId);
 });
 
-/// User's currently selected tag IDs on the Search screen.
-/// Lives at the provider level so the inline chip row and the bottom
-/// sheet stay in sync without prop drilling.
 class SelectedFilterTagsNotifier extends Notifier<Set<String>> {
   @override
   Set<String> build() => const <String>{};
@@ -118,6 +275,7 @@ final selectedFilterTagsProvider =
 NotifierProvider<SelectedFilterTagsNotifier, Set<String>>(
   SelectedFilterTagsNotifier.new,
 );
+
 // ═══════════════════════════════════════════════════════════════════
 // DETAIL
 // ═══════════════════════════════════════════════════════════════════
@@ -138,7 +296,7 @@ final favoritesProvider = StreamProvider<List<Manga>>((ref) {
 });
 
 final isFavoriteProvider =
-    Provider.autoDispose.family<bool, MangaKey>((ref, key) {
+Provider.autoDispose.family<bool, MangaKey>((ref, key) {
   final favorites = ref.watch(favoritesProvider).value ?? const <Manga>[];
   return favorites.any((m) => m.key == key);
 });
@@ -148,7 +306,7 @@ final isFavoriteProvider =
 // ═══════════════════════════════════════════════════════════════════
 
 final continueReadingProvider =
-    StreamProvider<List<ReadingProgress>>((ref) {
+StreamProvider<List<ReadingProgress>>((ref) {
   final repo = ref.watch(libraryRepositoryProvider);
   return repo.watchContinueReading();
 });
