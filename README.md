@@ -1,6 +1,6 @@
 # Manga App
 
-A Flutter manga reader — offline-first, with a Cloudflare Worker + Upstash Blob backend.
+A Flutter manga reader — offline-first, with a Cloudflare Worker.
 
 **Status:** In development (Stage 0 complete — project scaffolded, Android build verified)
 
