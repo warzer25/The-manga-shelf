@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/nsfw_tags.dart';
 import '../../core/theme/app_palette.dart';
 import '../providers/data_providers.dart';
 import 'tag_filter_sheet.dart';
@@ -14,8 +15,9 @@ class TagChipRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tagsAsync = ref.watch(tagsProvider);
     final selected = ref.watch(selectedFilterTagsProvider);
-    final nsfwActive = ref.watch(nsfwChipProvider);
     final notifier = ref.read(selectedFilterTagsProvider.notifier);
+    final nsfw = ref.watch(nsfwChipProvider);
+    final nsfwNotifier = ref.read(nsfwChipProvider.notifier);
     final palette = Theme.of(context).extension<AppPalette>()!;
 
     return SizedBox(
@@ -41,20 +43,34 @@ class TagChipRow extends ConsumerWidget {
         ),
         error: (_, _) => const SizedBox.shrink(),
         data: (allTags) {
-          final genres = allTags.where((t) => t.group == 'genre').toList()
+          // Hide NSFW tag names entirely unless the Settings toggle is on.
+          final visibleTags = nsfw
+              ? allTags
+              : allTags.where((t) => !isNsfwTag(t)).toList();
+
+          final genres = visibleTags
+              .where((t) => t.group == 'genre')
+              .toList()
             ..sort((a, b) => a.name.compareTo(b.name));
 
           return ListView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: [
+              // NSFW chip only appears when NSFW is enabled in Settings.
+              // It's a status indicator + quick "turn off" — not a way to
+              // enable NSFW (that lives only in Settings).
+              if (nsfw) ...[
+                _NsfwChip(
+                  selected: nsfw,
+                  onTap: nsfwNotifier.toggle,
+                ),
+                const SizedBox(width: 8),
+              ],
               _Chip(
                 label: 'All',
-                selected: selected.isEmpty && !nsfwActive,
-                onTap: () {
-                  notifier.clear();
-                  ref.read(nsfwChipProvider.notifier).set(false);
-                },
+                selected: selected.isEmpty,
+                onTap: notifier.clear,
               ),
               for (final tag in genres) ...[
                 const SizedBox(width: 8),
@@ -64,11 +80,6 @@ class TagChipRow extends ConsumerWidget {
                   onTap: () => _toggleTag(context, ref, selected, tag.id),
                 ),
               ],
-              const SizedBox(width: 8),
-              _AdultChip(
-                selected: nsfwActive,
-                onTap: () => ref.read(nsfwChipProvider.notifier).toggle(),
-              ),
               const SizedBox(width: 8),
               _MoreFiltersChip(
                 count: selected.length,
@@ -82,11 +93,11 @@ class TagChipRow extends ConsumerWidget {
   }
 
   void _toggleTag(
-    BuildContext context,
-    WidgetRef ref,
-    Set<String> current,
-    String tagId,
-  ) {
+      BuildContext context,
+      WidgetRef ref,
+      Set<String> current,
+      String tagId,
+      ) {
     final notifier = ref.read(selectedFilterTagsProvider.notifier);
     final next = Set<String>.from(current);
     if (next.contains(tagId)) {
@@ -111,6 +122,56 @@ class TagChipRow extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) => const TagFilterSheet(),
+    );
+  }
+}
+
+/// Red-accent chip that appears only when NSFW is enabled.
+/// Filled red when selected; taps toggle NSFW off.
+class _NsfwChip extends StatelessWidget {
+  const _NsfwChip({required this.selected, required this.onTap});
+
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final red = Colors.red.shade600;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? red : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: red,
+            width: selected ? 0 : 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.explicit_outlined,
+              size: 14,
+              color: selected ? Colors.white : red,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              '18+',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : red,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -152,56 +213,6 @@ class _Chip extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: selected ? Colors.white : palette.textSecondary,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AdultChip extends StatelessWidget {
-  const _AdultChip({required this.selected, required this.onTap});
-
-  final bool selected;
-  final VoidCallback onTap;
-
-  static const _red = Color(0xFFDC2626);
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Theme.of(context).extension<AppPalette>()!;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? _red : palette.surfaceElevated,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? _red : palette.border,
-            width: selected ? 0 : 0.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.explicit,
-              size: 14,
-              color: selected ? Colors.white : _red,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              'Adult',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : palette.textSecondary,
-              ),
-            ),
-          ],
         ),
       ),
     );

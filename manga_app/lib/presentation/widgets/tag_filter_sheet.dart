@@ -5,6 +5,8 @@ import '../../core/theme/app_palette.dart';
 import '../../domain/entities/tag.dart';
 import '../providers/data_providers.dart';
 import 'tag_chip_row.dart' show kMaxSelectedTags;
+import '../../core/nsfw_tags.dart';
+
 
 const _groupLabels = <String, String>{
   'genre': 'GENRE',
@@ -23,6 +25,7 @@ class TagFilterSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tagsAsync = ref.watch(tagsProvider);
     final selected = ref.watch(selectedFilterTagsProvider);
+    final nsfw = ref.watch(nsfwChipProvider);
     final palette = Theme.of(context).extension<AppPalette>()!;
 
     return DraggableScrollableSheet(
@@ -95,10 +98,14 @@ class TagFilterSheet extends ConsumerWidget {
                   ),
                 ),
                 data: (allTags) {
+                  final visibleTags = nsfw
+                      ? allTags
+                      : allTags.where((t) => !isNsfwTag(t)).toList();
                   final grouped = <String, List<Tag>>{};
-                  for (final t in allTags) {
+                  for (final t in visibleTags) {
                     grouped.putIfAbsent(t.group, () => []).add(t);
                   }
+
                   for (final list in grouped.values) {
                     list.sort((a, b) => a.name.compareTo(b.name));
                   }
