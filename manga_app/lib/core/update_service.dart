@@ -15,30 +15,40 @@ class UpdateService {
   /// downloads the APK and triggers the Android install prompt.
   static Future<void> checkForUpdate(BuildContext context) async {
     try {
-      final res = await http
-          .get(Uri.parse(_versionUrl))
-          .timeout(const Duration(seconds: 10));
+      debugPrint('[Update] Fetching version.json...');
+      final res = await http.get(Uri.parse(_versionUrl)).timeout(const Duration(seconds: 10));
+      debugPrint('[Update] status: ${res.statusCode}');
       if (res.statusCode != 200) return;
 
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       final remoteVersion = (data['version'] as String?)?.trim();
       final apkUrl = (data['apkUrl'] as String?)?.trim();
+      debugPrint('[Update] remote: $remoteVersion, url: $apkUrl');
       if (remoteVersion == null || apkUrl == null) return;
 
       final info = await PackageInfo.fromPlatform();
-      if (!_isNewer(remoteVersion, info.version)) return;
+      debugPrint('[Update] installed: ${info.version}');
+      if (!_isNewer(remoteVersion, info.version)) {
+        debugPrint('[Update] Up to date.');
+        return;
+      }
 
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        debugPrint('[Update] context unmounted before dialog.');
+        return;
+      }
+
+      debugPrint('[Update] Showing dialog...');
       final confirmed = await _showDialog(context, remoteVersion);
       if (confirmed != true) return;
-      if (!context.mounted) return;
 
+      if (!context.mounted) return;
+      debugPrint('[Update] Starting OTA download...');
       _runUpdate(context, apkUrl);
-    } catch (_) {
-      // Network failure or parse error — skip silently, don't block launch.
+    } catch (e) {
+      debugPrint('[Update] ERROR: $e');
     }
   }
-
   /// Compares dotted version strings like "1.2.10" vs "1.2.9".
   static bool _isNewer(String remote, String current) {
     final r = remote.split('.').map((s) => int.tryParse(s) ?? 0).toList();

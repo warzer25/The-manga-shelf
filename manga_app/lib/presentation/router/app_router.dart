@@ -17,7 +17,7 @@ import '../providers/auto_heal.dart';
 /// Used by Detail and Reader so they push OUTSIDE the tab shell
 /// (full screen, hiding the bottom bar). This is the `parentNavigatorKey`
 /// escape hatch from the go_router docs.
-final GlobalKey<NavigatorState> _rootNavigatorKey =
+final GlobalKey<NavigatorState> rootNavigatorKey =
 GlobalKey<NavigatorState>(debugLabel: 'root');
 
 /// The app's complete route tree.
@@ -34,7 +34,7 @@ GlobalKey<NavigatorState>(debugLabel: 'root');
 ///   /settings                                              ← full screen
 GoRouter createRouter() {
   return GoRouter(
-    navigatorKey: _rootNavigatorKey,
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/home',
     routes: [
       // ═══════════════════════════════════════════════════════════════
@@ -101,7 +101,7 @@ GoRouter createRouter() {
       GoRoute(
         path: '/source/:sourceId/manga/:mangaId',
         name: 'detail',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           return DetailScreen(
             sourceId: state.pathParameters['sourceId']!,
@@ -112,7 +112,7 @@ GoRouter createRouter() {
       GoRoute(
         path: '/source/:sourceId/manga/:mangaId/chapter/:chapterId',
         name: 'reader',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) {
           return ReaderScreen(
             sourceId: state.pathParameters['sourceId']!,
@@ -124,7 +124,7 @@ GoRouter createRouter() {
       GoRoute(
         path: '/settings',
         name: 'settings',
-        parentNavigatorKey: _rootNavigatorKey,
+        parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const SettingsScreen(),
       ),
     ],

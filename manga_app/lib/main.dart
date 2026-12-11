@@ -15,6 +15,8 @@ import 'presentation/providers/repository_providers.dart';
 import 'presentation/providers/settings_provider.dart';
 import 'presentation/router/app_router.dart';
 import 'core/update_service.dart';
+import 'package:go_router/go_router.dart';
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,20 +58,34 @@ Future<void> main() async {
   );
 }
 
-class MangaApp extends ConsumerWidget {
+class MangaApp extends ConsumerStatefulWidget {
   const MangaApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MangaApp> createState() => _MangaAppState();
+}
+
+class _MangaAppState extends ConsumerState<MangaApp> {
+  late final GoRouter _router = createRouter();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx != null) {
+        UpdateService.checkForUpdate(ctx);
+      } else {
+        debugPrint('[Update] rootNavigatorKey.currentContext is null');
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(
       settingsProvider.select((s) => s.themeMode),
     );
-
-    // Trigger auto-update check once per app launch.
-    // Check for updates once per launch, after the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      UpdateService.checkForUpdate(context);
-    });
 
     return MaterialApp.router(
       title: 'Manga Shelf',
@@ -77,7 +93,7 @@ class MangaApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: themeMode == 'light' ? ThemeMode.light : ThemeMode.dark,
-      routerConfig: createRouter(),
+      routerConfig: _router,
     );
   }
 }

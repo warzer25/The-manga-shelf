@@ -100,7 +100,7 @@ class SettingsScreen extends ConsumerWidget {
           const ListTile(
             leading: Icon(Icons.info_outline),
             title: Text('App version'),
-            subtitle: Text('Manga Shelf 1.0.2'),
+            subtitle: Text('Manga Shelf 1.0.8'),
           ),
           const SizedBox(height: 24),
         ],
