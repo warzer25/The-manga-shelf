@@ -8,6 +8,6 @@
 	},
 	"upload_source_maps": true,
 	"vars": {
-		"USER_AGENT": "MangaApp-Learning/1.0 (personal project; contact: warzer.sw@gmail.com)"
+		"USER_AGENT": "MangaApp-Learning/1.0 (personal project)"
 	}
 }
