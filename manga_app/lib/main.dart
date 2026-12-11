@@ -14,6 +14,7 @@ import 'data/remote/manga_repository_impl.dart';
 import 'presentation/providers/repository_providers.dart';
 import 'presentation/providers/settings_provider.dart';
 import 'presentation/router/app_router.dart';
+import 'core/update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -63,6 +64,12 @@ class MangaApp extends ConsumerWidget {
     final themeMode = ref.watch(
       settingsProvider.select((s) => s.themeMode),
     );
+
+    // Trigger auto-update check once per app launch.
+    // Check for updates once per launch, after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      UpdateService.checkForUpdate(context);
+    });
 
     return MaterialApp.router(
       title: 'Manga Shelf',

@@ -344,6 +344,21 @@ export default {
     if (path === "/") {
       return handleStatus();
     }
+    if (path === "/version.json") {
+      return new Response(
+        JSON.stringify({
+          version: "1.0.2",
+          apkUrl:
+            "https://github.com/warzer25/The-manga-shelf/releases/download/v1.0.2/app-release.apk",
+        }),
+        {
+          headers: {
+            "content-type": "application/json",
+            "cache-control": "no-cache",
+          },
+        },
+      );
+    }
 
     if (path === "/test") {
       return handleTest(url, env);
