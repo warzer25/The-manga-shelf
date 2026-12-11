@@ -29,3 +29,6 @@ npm-debug.log*
 # Misc
 *.tmp
 *.bak
+
+# Build artifacts (APK released via GitHub Releases, not committed)
+worker/public/*.apk
