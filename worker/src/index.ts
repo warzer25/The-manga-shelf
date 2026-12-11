@@ -347,9 +347,9 @@ export default {
     if (path === "/version.json") {
       return new Response(
         JSON.stringify({
-          version: "1.0.8",
+          version: "1.0.9",
           apkUrl:
-            "https://github.com/warzer25/The-manga-shelf/releases/download/v1.0.8/app-release.apk",
+            "https://github.com/warzer25/The-manga-shelf/releases/download/v1.0.9/app-release.apk",
         }),
         {
           headers: {
