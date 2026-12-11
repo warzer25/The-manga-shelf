@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_palette.dart';
 import '../providers/data_providers.dart';
 import '../providers/settings_provider.dart';
 
@@ -11,6 +12,7 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final nsfw = ref.watch(nsfwChipProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -20,9 +22,7 @@ class SettingsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.palette_outlined),
             title: const Text('Theme'),
-            subtitle: Text(
-              settings.isDark ? 'Dark' : 'Light',
-            ),
+            subtitle: Text(settings.isDark ? 'Dark' : 'Light'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () =>
                 _showThemePicker(context, notifier, settings.themeMode),
@@ -54,11 +54,12 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const Divider(),
+
           const _SectionHeader('Content'),
           SwitchListTile(
             secondary: Icon(
               Icons.explicit_outlined,
-              color: ref.watch(nsfwChipProvider) ? Colors.red.shade600 : null,
+              color: nsfw ? Colors.red.shade600 : null,
             ),
             title: const Text('Show NSFW content'),
             subtitle: const Text(
@@ -66,7 +67,7 @@ class SettingsScreen extends ConsumerWidget {
                   'Resets to off when the app closes.',
             ),
             isThreeLine: true,
-            value: ref.watch(nsfwChipProvider),
+            value: nsfw,
             onChanged: (value) =>
                 ref.read(nsfwChipProvider.notifier).set(value),
           ),
@@ -86,33 +87,20 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const Divider(),
 
-          const _SectionHeader('Content'),
-          SwitchListTile(
-            secondary: const Icon(Icons.explicit_outlined),
-            title: const Text('Show adult content'),
-            subtitle: const Text(
-              'Include erotica and pornographic ratings. Off by default.',
-            ),
-            value: settings.showAdultContent,
-            onChanged: (v) => notifier.setShowAdultContent(v),
-          ),
-
-          const Divider(),
-
           const _SectionHeader('About'),
           const ListTile(
             leading: Icon(Icons.source_outlined),
             title: Text('MangaDex'),
             subtitle: Text(
               'Manga data and images provided by MangaDex.\n'
-              'This app is for personal use only — not for distribution.',
+                  'This app is for personal use only — not for distribution.',
             ),
             isThreeLine: true,
           ),
           const ListTile(
             leading: Icon(Icons.info_outline),
             title: Text('App version'),
-            subtitle: Text('Manga Shelf 1.0.0'),
+            subtitle: Text('Manga Shelf 1.0.2'),
           ),
           const SizedBox(height: 24),
         ],
@@ -121,10 +109,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _showThemePicker(
-    BuildContext context,
-    SettingsNotifier notifier,
-    String current,
-  ) async {
+      BuildContext context,
+      SettingsNotifier notifier,
+      String current,
+      ) async {
     final result = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => RadioGroup<String>(
@@ -163,10 +151,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _showQualityPicker(
-    BuildContext context,
-    SettingsNotifier notifier,
-    String current,
-  ) async {
+      BuildContext context,
+      SettingsNotifier notifier,
+      String current,
+      ) async {
     final result = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => RadioGroup<String>(
@@ -205,10 +193,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _showStorageCapPicker(
-    BuildContext context,
-    SettingsNotifier notifier,
-    int current,
-  ) async {
+      BuildContext context,
+      SettingsNotifier notifier,
+      int current,
+      ) async {
     const gb = 1024 * 1024 * 1024;
     final options = <int>[1 * gb, 2 * gb, 5 * gb, 10 * gb];
     final result = await showModalBottomSheet<int>(
@@ -253,10 +241,10 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   Future<void> _showSourcePicker(
-    BuildContext context,
-    SettingsNotifier notifier,
-    String current,
-  ) async {
+      BuildContext context,
+      SettingsNotifier notifier,
+      String current,
+      ) async {
     final sources = <({String id, String name, bool available})>[
       (id: 'mangadex', name: 'MangaDex', available: true),
       (id: 'comick', name: 'Comick (coming soon)', available: false),
@@ -323,9 +311,7 @@ class _SectionHeader extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: Theme.of(context)
-              .extension<dynamic>()
-              ?.textTertiary as Color? ??
+          color: Theme.of(context).extension<AppPalette>()?.textTertiary ??
               Theme.of(context).colorScheme.onSurfaceVariant,
           letterSpacing: 1,
         ),
